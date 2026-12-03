@@ -9,6 +9,19 @@ Ingeniería en Sistemas Informáticos · Univalle
 | Fuente | Escrito leyendo el **código vigente**, no documentos anteriores. Cada cifra (pesos, topes, tiempos, límites) sale del archivo que se cita |
 | Público | Equipo de desarrollo, tribunal de defensa y quien herede el mantenimiento |
 
+> **Este manual explica cómo y por qué funciona el sistema.** El **inventario completo de cada pieza** está en la carpeta [`MANUAL_TECNICO/`](MANUAL_TECNICO/00-INDICE.md), generada del código:
+> - las 313 rutas;
+> - los 112 DTO con sus validaciones;
+> - las 92 tablas con cada columna;
+> - las 86 migraciones;
+> - los 1.318 métodos de servicio con sus errores, tablas y auditoría;
+> - cada pantalla web y móvil;
+> - las 110 variables de entorno;
+> - los 3.303 casos de prueba;
+> - las trazas de cada acción desde la pantalla hasta la tabla.
+>
+> Empieza por [`MANUAL_TECNICO/00-INDICE.md`](MANUAL_TECNICO/00-INDICE.md).
+
 > Documentos anteriores como `docs/AFINIA_FLUJO_COMPLETO_Y_MOTORES.md` y `docs/EL_SISTEMA_COMPLETO.md` son del 9/11/2026. Describen versiones anteriores de los motores (afinidad V3, credenciales sin revisión obligatoria, registros verificables propios). Si algo de aquí los contradice, vale este manual.
 
 ---
@@ -355,7 +368,7 @@ POST /auth/login {email,password}            (límite: 10/min por IP)
 
 ### 6.2 Tres capas de autorización
 
-1. **Ruta:** `@Roles(...)` en el controlador, comprobado por `RolesGuard`. La matriz completa de las **312 rutas** registradas está en `docs/qa/V7_13_MATRIZ_PERMISOS_API.md`.
+1. **Ruta:** `@Roles(...)` en el controlador, comprobado por `RolesGuard`. La matriz completa de rutas está en `MANUAL_TECNICO/01-API-RUTAS.md` (313, contando la del chat retirado que responde 410) y en `docs/qa/V7_13_MATRIZ_PERMISOS_API.md` (312, sin esa ruta).
 2. **Alcance**, dentro del servicio:
    - **Docente:** `access/teacher-scope.service.ts` limita a los semestres habilitados (`teacher_semester_access`). Un estudiante entra en el alcance si su semestre actual **o** uno de arrastre está habilitado. Hay una versión SQL de la misma regla para los listados.
    - **Responsable de actividad:** `activity_responsibles` define, por persona, qué semestres de la audiencia cubre.

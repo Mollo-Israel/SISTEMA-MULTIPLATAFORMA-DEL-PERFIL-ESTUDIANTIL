@@ -1,0 +1,3784 @@
+# Parte 10 · Pruebas: cada suite y cada caso
+
+**3303** casos y comprobaciones con título en el código.
+
+Títulos extraídos del código de cada prueba (`describe/it/test` y las comprobaciones `check(condición, 'título')` de las suites e2e propias). Cómo correrlas: ver el manual principal §22.
+
+## Unitarias puras (`node:test`)
+
+Comando: `npm --prefix api run test:unit`
+
+### `api/test/unit/admin-surface.test.ts` — 6 casos
+
+> V3.2 §59-§60: superficie técnica de Administración.
+
+- **V3.2 §60 diagnóstico de correo**
+  - en desarrollo está disponible (sigue exigiendo rol Admin)
+  - en producción responde 404 sin el modo técnico
+  - en producción, solo con MAIL_DIAGNOSTICS_ENABLED=true
+- **V3.2 §59 auditoría legible**
+  - todo tipo de evento tiene módulo y acción en palabras
+  - los filtros por módulo y por resultado devuelven sus tipos
+  - el detalle se lee como pares, sin JSON y con identificadores abreviados
+
+### `api/test/unit/fallbacks.test.ts` — 7 casos
+
+> V3.2 BATCH 21: respaldo del OCR (§29). Sin motor, o con un tipo que no reconoce, el adaptador dice «no disponible» y nunca lanza: el documento queda INCONCLUSIVE (e2e B3.32), no FAILED.
+
+- **V3.2 B21 respaldo del OCR**
+  - desactivado: no disponible, sin texto
+  - un PDF no se rasteriza: no disponible
+  - sin el paquete del motor no lanza: devuelve no disponible
+  - la extracción sigue sin OCR: fuente «none», sin texto ni excepción
+- **V3.2 B21 respaldo del correo**
+  - sin SMTP_HOST, «auto» simula el envío en vez de fallar
+  - SMTP pedido sin servidor: se explica el problema, no se envía a ciegas
+  - un valor desconocido avisa y cae en «auto»
+
+### `api/test/unit/hosting.test.ts` — 20 casos
+
+> Preparación para el hosteo: Cloudflare R2, correo por Brevo y conexión a la base por URL. Sin red: el cliente de R2 y `fetch` se simulan.
+
+- **Cloudflare R2**
+  - guarda con nombre propio, extensión por tipo y el tipo real
+  - lee el contenido completo y por partes
+  - un archivo ausente devuelve null, no un error
+  - nunca sale del nombre: descarta rutas y rechaza «..»
+  - borra por la clave de la URL y no falla si el proveedor falla
+  - el endpoint sale de la cuenta, y R2_ENDPOINT lo reemplaza
+  - r2 con datos incompletos detiene el arranque y dice qué falta
+  - r2 completo reemplaza al disco
+- **Correo por Brevo**
+  - sin llave o sin remitente real es un problema de configuración
+  - auto: SMTP si hay servidor; Brevo si solo hay llave; si no, consola
+  - envía por HTTPS con la llave, remitente y ambos cuerpos
+  - la regla de dominios institucionales también rige con Brevo
+  - un rechazo del proveedor lanza un motivo claro, para que la cola reintente
+- **Correo por SMTP**
+  - con usuario y contraseña: login, STARTTLS en 587 y ritmo moderado
+  - con OAuth2 entrega las credenciales de la aplicación
+  - sin autenticación (servidor local) no exige STARTTLS ni manda credenciales
+  - si el servidor rechaza, la verificación y el envío lo explican
+- **Conexión a la base**
+  - sin variables conserva los valores de siempre
+  - DATABASE_URL tiene prioridad
+  - DATABASE_SSL activa el cifrado, verificando el certificado
+
+### `api/test/unit/imports.test.ts` — 8 casos
+
+> Pruebas unitarias de la importación de padrón (V3.2 BATCH 1, §7.3–§7.6).
+
+- **V3.2 §7.6 · Columnas y codificación del CSV**
+  - cuenta las columnas reales de cada fila
+  - acepta la fila con tantas columnas como la cabecera
+  - explica la columna que falta y la que sobra
+  - una coma entre comillas no cuenta como columna de más
+  - detecta un archivo que no es UTF-8
+- **V3.2 §7.3 / §7.5 · Resumen y lote fallido**
+  - el resumen informa lo que entró y lo que quedó fuera
+  - una aplicación que falla queda FAILED con su motivo, sin correos
+  - el motivo se recorta a 300 caracteres
+
+### `api/test/unit/pdf-text.test.ts` — 6 casos
+
+> Extracción de texto de un PDF (§29): lo que se compara con lo que declara el estudiante. Se arman PDF mínimos en memoria; no hace falta ningún archivo.
+
+- **Texto de un PDF**
+  - reconoce un PDF por su cabecera
+  - lee Tj, comilla y TJ: un ajuste grande separa palabras, uno chico no
+  - lee igual un flujo comprimido con FlateDecode
+  - las imágenes no se decodifican ni cuentan como flujo de texto
+  - devuelve los enlaces http(s) de las anotaciones, sin repetir
+  - normaliza espacios, saltos y caracteres de control
+
+### `api/test/unit/rules.test.ts` — 118 casos
+
+> Pruebas unitarias de reglas puras (V2 §86, BATCH 16).
+
+- **Afinidad V3 (§45–§47)**
+  - es la versión 7 del motor (V3.2: área por contexto; V7.1 D04 y D01: «Sin resultado» y la credencial sin aprobar no suman)
+  - lo declarado no suma; los topes directos suman 100
+  - puntos por nivel de respaldo del proyecto: 0/10/18/22/0
+  - rendimiento decreciente: la quinta actividad vale como la cuarta
+  - el respaldo suma exactamente 100
+  - la actividad satura en su tope: tres confirmadas no pasan de 25
+- **Recomendaciones (§54, §60)**
+  - V6 §9.1: el reparto es 40/30/15/10, sin señal por clics, y no incluye la afinidad
+  - coincide por palabra completa, sin tildes ni mayúsculas
+- **Política de contraseña (§13)**
+  - exige 12 caracteres y las cuatro clases
+  - no puede contener el correo ni el código universitario
+- **Nombres de equipo (§44)**
+  - acepta nombres normales y técnicos
+  - bloquea términos prohibidos con números, letras sueltas o plural
+  - bloquea contacto, longitud, caracteres y repeticiones
+  - normaliza leet y repeticiones
+- **Canales de contacto (§59)**
+  - normaliza y da un enlace seguro
+  - rechaza lo inseguro o mal formado
+- **Asistente de IA (§43, §61.3, §63)**
+  - saca correos, teléfonos, tokens y parámetros de URL antes de enviar
+  - recorta al máximo configurado
+  - una cadena larga sin espacios se trata como posible clave
+  - la huella es estable y depende de la tarea
+  - lee JSON aunque venga envuelto
+  - descarta texto de CV con cifras que el original no tenía
+  - la narrativa solo puede citar cifras de los datos
+  - etiquetas en minúsculas, sin duplicados ni marcas
+  - las instrucciones del CV prohíben inventar
+- **Video de ayuda (§65)**
+  - YouTube se inserta sin cookies
+  - otros proveedores, como enlace; http o basura, nada
+- **Sugeridor de área (V3.2 §10.5)**
+  - 1 · nombre o alias exacto de una habilidad: su área, con confianza alta
+  - el bug observado: «aws» va a Computación en la nube, nunca a Redes
+  - 2 · etiqueta exacta del área (palabras completas), antes que las relacionadas
+  - 3 · relación con habilidades ya clasificadas («React Router» ⊃ «React»)
+  - 3 · gana la relación más específica («React Native Kit» es de Móvil, no de Web)
+  - 4 · coincidencia débil por vocabulario: solo orienta
+  - 5 · sin confianza no sugiere
+  - sin subcadena bruta y tokens cortos solo exactos («C», «JS», «AS»)
+  - una etiqueta corta no casa dentro de otra palabra
+  - un área secundaria de la habilidad no se sugiere como principal
+- **App móvil solo Estudiante (§67)**
+  - rechaza personal desde el móvil y deja pasar la web
+- **PDF del CV (§61)**
+  - plantilla …: PDF válido con tabla de referencias correcta
+  - la plantilla compacta usa Times y la moderna, color
+- **Código universitario (§12)**
+  - cada rol tiene su prefijo; Estudiante y Sociedad científica comparten EST
+  - acepta PREFIJO-XXXXXXX del rol y normaliza a mayúsculas
+  - rechaza vacío, mal formato o el prefijo de otro rol
+- **Configuración (V3 BATCH 1)**
+  - STORAGE_DRIVER local (o vacío) usa el disco
+  - un driver desconocido detiene el arranque
+- **Importación de docentes y alcance académico (V3 §7.1, §8)**
+  - lee los semestres autorizados con ; | espacio o coma, sin repetidos
+  - rechaza semestres fuera de 1 a 8 o que no son números
+  - el alcance docente cuenta el semestre actual y los de arrastre
+  - la condición SQL combina semestre actual y arrastre
+- **Taxonomía dinámica (V3 §9.3, §9.4)**
+  - una tecnología nueva hereda el área de una ya clasificada que contiene
+  - también por alias, y por palabra completa (no «C» dentro de cualquier palabra)
+  - sin catálogo ni etiquetas no sugiere nada
+  - etiquetas: genéricas y compartidas con otras áreas, normalizadas
+  - al editar, el área no choca consigo misma
+  - V3.2 §10.6: avisa la etiqueta que repite una habilidad del catálogo
+- **V3 §15 elegibilidad para adjuntar credencial**
+  - externa aceptada y terminada: elegible
+  - aceptada pero en curso: todavía no (ACCEPTED ≠ CREDENTIAL_EARNED)
+  - solo inscrita: no
+  - dada por finalizada sin fecha: elegible; cancelada: nunca
+  - interna con credencial de un tercero: confirmada y terminada (§14.2)
+  - interna sin credencial esperada: nunca
+- **V3 §17 patrón del código de credencial**
+  - # dígito, @ letra, * varios; el resto literal
+  - los metacaracteres se toman literales
+  - no admite expresiones libres
+- **V3 §18.2 dominio oficial**
+  - subdominio sí, subcadena no
+  - emisor conocido, oportunidad con dominios, o sin base para juzgar
+- **V3 §18.2 estado de la verificación**
+  - oficial, con el titular y el código: VERIFIED_MATCH
+  - el código de otra persona en su página oficial no basta sin el titular
+  - dominio desconocido nunca verifica, aunque la página coincida
+  - dominio no permitido o bloqueado por SSRF: MISMATCH
+  - proveedor caído: UNREACHABLE, no falso; verificador apagado: INCONCLUSIVE; sin URL: NO_VERIFIER
+- **V3 §19 respaldo determinista**
+  - FLAGGED gana a todo
+  - CORROBORATED solo con señal verificable fuerte
+  - archivo legible coherente u oportunidad que coincide: SUPPORTED; nada: DECLARED
+- **V3 §18.3 Open Badges**
+  - OB 2.0 hosted con destinatario propio
+  - destinatario de otra persona: MISMATCH
+  - insignia horneada en un PNG (bloque tEXt «openbadges»)
+  - compara la página oficial con lo declarado
+- **V4.1 A41-018 titular nombrado por la fuente oficial (B30, 23.9)**
+  - lee el nombre tras «issued to» u «otorgado a» sin comerse las palabras siguientes
+  - otro titular explícito sí; titular oculto no es otro titular
+  - fuente oficial que nombra a otro: MISMATCH; dominio no oficial: no concluye eso
+- **V4.1 A41-018 estado de validación (§6.2, A.8)**
+  - fuente oficial que coincide: AUTO_VERIFIED; curso genérico o sin verificador: revisión (B29)
+  - proveedor caído o verificador apagado: INCONCLUSIVE, nunca REJECTED (B31)
+  - REJECTED solo con contradicción oficial documentada (B30)
+  - revisión manual: verificada, inconclusa (B32) o rechazada; la antigua «no corroborada» es inconclusa
+  - en cola: PENDING; error técnico: INCONCLUSIVE
+- **V4.1 §6.3 verificadores de proveedor: sin promesas**
+  - Credly integrado; Cisco y Huawei reconocidos y declarados no integrados
+- **V3 §22 requisitos de ACTIVE**
+  - con todo, está listo
+  - cada requisito faltante se nombra
+  - V4.1 §10.2 cada área alegada necesita una tecnología, y se nombra la que falta
+  - repositorio: forma, público, y «no se pudo comprobar» no bloquea
+  - evidencia de funcionamiento, o una demo accesible en su lugar
+- **V3 §24.3 dependencia → tecnología**
+  - package.json: react, @nestjs/core, pg
+  - requirements.txt con versiones, comentarios y extras
+  - docker-compose: imagen postgres y redis
+  - package-lock: solo dependencias directas, no transitivas
+  - un manifiesto mal formado no aporta ni acusa
+- **V3 §28 respaldo del proyecto**
+  - sin repositorio accesible: DECLARED, aunque haya evidencias
+  - repositorio + una señal: SUPPORTED
+  - CORROBORATED exige corroboración técnica Y una señal independiente
+  - V4.1 §12: una captura no es fuente independiente; el repo ajeno no se atribuye (B35)
+  - REVIEWED con retroalimentación; FLAGGED manda
+  - estado por tecnología: lenguaje, manifiesto, revisión docente o declarada
+- **V3 §35 pesos y rendimientos de la Afinidad V4**
+  - solo puntúa lo corroborado
+  - rendimientos: actividades 1/0,7/0,5/0,3; proyectos y credenciales 1/0,75/0,5/0,25
+- **V3 §55 · Elegibilidad por semestre de una necesidad**
+  - sin semestres objetivo la ve cualquiera, incluso sin semestre registrado
+  - con semestres objetivo, solo quien cursa uno de ellos
+  - un perfil sin semestre no entra cuando hay semestres objetivo
+- **V3 §43.3 / §64 · Elegibilidad para el currículo verificado**
+  - proyecto: ACTIVE y CORROBORATED o REVIEWED
+  - actividad interna: solo participación CONFIRMED
+  - credencial externa: solo CORROBORATED (§45)
+- **V3 §42 · Niveles de la trayectoria**
+  - un borrador es inconcluso aunque esté corroborado
+  - credencial: la revisión manual corroborada es «Revisado» y la señalada queda inconclusa
+  - inscripción: confirmada corrobora, pendiente es inconclusa, ausente no cuenta
+- **V3 B23 · Transiciones de estado de una actividad (matriz completa)**
+  - las 36 parejas: solo pasan las permitidas (y quedarse igual)
+  - los estados finales no salen a ninguna parte
+  - desde un borrador se alcanzan todos los estados
+  - nunca se vuelve a borrador desde algo abierto, cerrado o final
+
+### `api/test/unit/v7-busqueda-nombre.test.ts` — 9 casos
+
+> V7.1 BATCH V7-9 · Búsqueda de personas por nombre (§11, base de §12.1).
+
+- **V7-9 · palabras de un nombre**
+  - quita tildes, mayúsculas, comas y espacios repetidos
+  - el orden no importa: las mismas palabras en otro orden
+  - el guion separa apellidos compuestos
+  - con menos de … letras no busca a nadie
+  - comodines y comillas no llegan a la consulta
+  - acota palabras repetidas, cantidad y largo
+- **V7-9 · condición SQL**
+  - una condición LIKE por palabra, con parámetros y sin el texto del usuario
+  - sin palabras no restringe (quien llama ya devolvió vacío)
+  - las tablas de tildes de translate() están alineadas
+
+### `api/test/unit/v7-credenciales.test.ts` — 22 casos
+
+> V7.1 BATCH V7-3 · Credenciales: origen, procesamiento técnico y fases.
+
+- **V7-3 ruta de una credencial**
+  - C01: la histórica no se procesa (no aplica)
+  - C07/C25: la vinculada sin modelo se omite por falta de referencia
+  - la vinculada con modelo se comprueba
+  - D08: archivo o enlace bastan; sin ninguno no hay revisión
+  - un pedido de revisión no es una decisión
+- **V7-3 C19/C28 un resultado del worker solo se aplica si el trabajo sigue siendo suyo**
+  - misma fila en proceso, mismo worker y mismo archivo: se aplica
+  - el estudiante reemplazó el archivo mientras tanto: se descarta
+  - se volvió a encaminar (pendiente o no aplica): se descarta
+  - otro worker la tomó: se descarta
+- **V7-3 historial de intentos**
+  - la foto conserva hash, versión del modelo y la decisión con su autor y motivo
+  - el historial pone lo último primero y está acotado
+- **V7-3 fase 1: comparación con el certificado modelo**
+  - solo compara lo estable: ni el titular del modelo, ni fechas ni códigos
+  - C08: el titular del modelo es otra persona y no cuenta como diferencia
+  - C09: otra versión del certificado: se explican variaciones y faltantes, sin porcentaje
+  - tildes y mayúsculas no son diferencias
+  - sin texto legible en el archivo: inconclusa, sin acusar
+- **V7-3 §5.4 las tres fases que ve el estudiante**
+  - histórica: «no aplica» en 1 y 2; Dirección pendiente
+  - vinculada sin modelo: omitidas por falta de referencia, revisión manual
+  - C14: comparación y fuente favorables; la revisión sigue pendiente
+  - C13: la fuente no respondió: inconclusa, sin bloquear la revisión
+  - sin evidencia mínima no llega a Dirección y lo dice
+  - nunca dice «verificado» ni muestra códigos internos
+
+### `api/test/unit/v7-d04.test.ts` — 8 casos
+
+> V7.1 D04 (BATCH V7-2): qué participación confirmada es trayectoria.
+
+- **V7.1 D04 cuentaComoTrayectoria**
+  - «Sin resultado» no es trayectoria
+  - solo participación, certificado institucional y la constancia histórica sí
+  - sin política conocida no se quita nada (dato histórico)
+- **V7.1 D04 resumen exportable**
+  - una confirmada «Sin resultado» no es exportable
+  - una confirmada «Solo participación» sí, como antes
+  - sigue exigiendo la asistencia confirmada y el origen interno
+- **V7.1 §6.2 versión del motor y recálculo**
+  - D04 cambia la elegibilidad, no los pesos
+  - al arrancar solo se migra estructura: la regla nueva no se aplica a todos en silencio
+
+### `api/test/unit/v7-filtros.test.ts` — 11 casos
+
+> V7.1 §4.1: filtros excluyentes de los listados (BATCH V7-1).
+
+- **V7.1 §4.1 leerFiltro**
+  - sin valor deja el comportamiento anterior del endpoint
+  - acepta solo los valores declarados
+  - el 400 señala el campo del filtro
+- **V7.1 §4.1 estado de catálogo por rol**
+  - Administración elige; sin filtro recibe todo, como antes
+  - nadie más ve lo dado de baja, aunque lo pida
+  - cada estado es una condición exclusiva sobre isActive
+- **V7.1 §4.1 actividades: ciclo de vida y revisión por separado**
+  - sin filtros, una sola condición vacía (respuesta de siempre)
+  - tipo, origen y estado se combinan en la misma condición
+  - «sin enviar» es la que requiere revisión y todavía no tiene estado
+  - «no requiere revisión» incluye lo publicado sin pasar por Dirección
+  - un estado de revisión se combina con el ciclo de vida (borrador + pendiente)
+
+### `api/test/unit/v7-inicio-admin.test.ts` — 6 casos
+
+> V7.1 BATCH V7-11 · Inicio de Administración (§3.1, H01, H13).
+
+- **V7-11 · Inicio de Administración**
+  - H13: si una tarjeta falla, llega con su error y las demás siguen con sus totales
+  - §3.1: quince tarjetas del contrato más la de revisión global, sin la de correo
+  - un conjunto que no está en la lista no llega a la base
+  - H01: como máximo 10 filas, orden estable por fecha y desempate por ID
+  - la auditoría muestra quién, qué y cuándo, pero nunca lee los metadatos
+  - el estado de un rol se pasa como parámetro y uno desconocido se lee como «todas»
+
+### `api/test/unit/v7-inicio-direccion.test.ts` — 7 casos
+
+> V7.1 BATCH V7-12 · Inicio de Dirección (§13, H12, H13).
+
+- **V7-12 · Inicio de Dirección**
+  - §13: las diez tarjetas de Dirección y ninguna exclusiva de Administración
+  - H13: si una tarjeta falla, llega con su error y las demás siguen con sus totales
+  - H12: una tarjeta de Administración o un conjunto inventado no llegan a la base
+  - las actividades usan la visibilidad de la gestión de Dirección, con su ID como parámetro
+  - «Actividades por aprobar» lee toda la bandeja pendiente, como Aprobaciones
+  - los proyectos son los de la galería de Dirección: sin los visibles solo a docentes
+  - las tarjetas de estudiantes no leen correos, códigos ni contraseñas
+
+### `api/test/unit/v7-proyectos.test.ts` — 4 casos
+
+> V7.1 BATCH V7-7 · Requisitos de activación: ninguna falta queda oculta.
+
+- **V7-7 PROY-01 la lista de requisitos cubre todos los códigos**
+  - cada código que la API puede devolver pertenece a una fila
+  - «cada área con su tecnología» tiene su propia fila
+  - la web muestra exactamente las mismas filas
+  - P01: un área sin tecnología bloquea y dice cuál
+
+### `api/test/unit/v7-qr-perfil.test.ts` — 6 casos
+
+> V7.1 BATCH V7-10 · El móvil solo acepta QR de perfiles de Afinia (T04, T05).
+
+- **V7-10 · QR de perfil en el móvil**
+  - usa el mismo identificador que la API
+  - acepta el enlace de un perfil del mismo servidor
+  - en desarrollo, el servidor incluye el puerto
+  - descarta otros sitios, imitaciones y esquemas peligrosos
+  - descarta identificadores mal formados con un mensaje propio
+  - sin el enlace propio no se puede saber cuál es Afinia: no se acepta nada
+
+### `api/test/unit/v7-revision.test.ts` — 12 casos
+
+> V7.1 BATCH V7-4 · Revisión humana obligatoria (D01).
+
+- **V7-4 qué credencial cuenta (§5.1)**
+  - pendiente, observada o rechazada no cuenta
+  - aprobada por Dirección cuenta
+  - C23: una anterior a la revisión obligatoria (sin revisión) conserva su comportamiento
+- **V7-4 estado visible**
+  - C11/C14: aunque la fuente coincida, mientras espera a Dirección dice «pendiente»
+  - observada y aprobada tienen su propio estado
+  - C22: «aprobada» no dice verificada ni auténtica; ninguna etiqueta promete autenticidad
+  - C23: la antigua corroborada por la fuente sigue diciendo que fue anterior a la revisión
+- **V7-4 trayectoria y exportación**
+  - pendiente u observada: «inconclusa» y no exportable, aunque la máquina diga corroborada
+  - aprobada (con prueba o con el documento): revisada y exportable
+  - C23: la antigua corroborada sin revisión sigue exportable
+- **V7-4 fase 3 en la vista del estudiante**
+  - observada: dice qué corregir y que mientras tanto no cuenta
+  - aprobada revisando el documento: con su alcance
+
+## Integración Jest + SuperTest
+
+Comando: `npm run pruebas:jest`
+
+### `api/test/jest/api/afinia-no-certifica.spec.ts` — 4 casos
+
+> V5 §1 y §7 (H01–H03): Afinia registra la participación; no emite constancias nuevas. Lo ya emitido se conserva como historia.
+
+- **V5 §1, §7 · Afinia no certifica**
+  - una actividad nueva no puede elegir «constancia interna»
+  - pedir una constancia nueva en una actividad antigua que las emitía se rechaza (H02)
+  - las constancias ya emitidas se conservan y se pueden consultar (H03)
+  - duplicar una actividad antigua con constancia deja la copia en «solo participación»
+
+### `api/test/jest/api/afinia-v5-gobernanza.spec.ts` — 6 casos
+
+> V5 §9, §10, §11 y §13.4: revisión por defecto, solo tres familias de puntos, el análisis de repositorio es opcional y la galería no muestra borradores.
+
+- **V5 · Gobernanza, puntos y proyectos**
+  - un docente empieza en revisión obligatoria en los tres módulos (§9.2)
+  - las actividades no admiten excepción de revisión hasta la decisión institucional (ND-03)
+  - un docente no se concede autonomía a sí mismo
+  - un criterio nuevo no puede usar una familia retirada (§10)
+  - analizar un repositorio exige un enlace válido y no guarda nada (§11.1)
+  - «Proyectos de la carrera» no incluye borradores ni proyectos privados (§13.4, G07)
+
+### `api/test/jest/api/autenticacion.spec.ts` — 5 casos
+
+> SuperTest — identidad: inicio de sesión, sesión y recuperación con respuestas genéricas.
+
+- **Autenticación (API real contra afinia_test)**
+  - credenciales válidas: 200/201 con token de acceso
+  - contraseña incorrecta: 401 con un mensaje que no revela si la cuenta existe
+  - sin sesión, una ruta protegida responde 401
+  - con sesión, la misma ruta responde 200 con el perfil propio
+  - recuperar contraseña responde igual exista o no la cuenta (sin enumeración)
+
+### `api/test/jest/api/autorizacion-alcance.spec.ts` — 6 casos
+
+> SuperTest — autorización por rol y alcance docente (TeacherScope). No basta un 200: se comprueba el CONTENIDO filtrado por semestre.
+
+- **Autorización y alcance docente**
+  - el docente de semestres 1–4 lista solo estudiantes de esos semestres
+  - puede ver la afinidad de una estudiante de su alcance (semestre 1)
+  - una estudiante fuera de su alcance (semestre 5) se deniega
+  - un estudiante no consulta la lista de estudiantes ni la auditoría
+  - un estudiante no consulta la afinidad de otro estudiante
+  - Administración sí consulta la auditoría
+
+### `api/test/jest/api/integracion-postgres.spec.ts` — 5 casos
+
+> Capítulo III, §3.2.3 — Integración API + PostgreSQL. Casos PI-AFI-01 a PI-AFI-05 del documento de grado. La cuenta usada es la de Administración del entorno de pruebas; su contraseña se lee del .env y no se escribe en el código ni en la salida.
+
+- **Integración API + PostgreSQL**
+  - PI-AFI-01: utiliza exclusivamente la base de datos afinia_test
+  - PI-AFI-02: el endpoint de estado confirma la API y PostgreSQL
+  - PI-AFI-03: autentica una cuenta activa y persiste una sesión
+  - PI-AFI-04: el token emitido permite consultar un endpoint protegido
+  - PI-AFI-05: rechaza una contraseña incorrecta con 401
+
+### `api/test/jest/api/integridad-negocio.spec.ts` — 4 casos
+
+> SuperTest — integración API + base + almacenamiento (Investigación §3.1, tabla «Prueba prioritaria»): área de mejora, INTERESTED/REGISTERED, CONFIRMED, archivo duplicado y archivo privado sin autorización.
+
+- **Integridad de reglas de negocio**
+  - marcar un área de mejora no incrementa la afinidad
+  - INTERESTED y REGISTERED no cuentan como experiencia; CONFIRMED sí (trayectoria)
+  - subir el mismo archivo dos veces no lo multiplica: el segundo queda marcado como duplicado
+  - un archivo privado no se descarga sin sesión ni con la sesión de otra persona
+
+### `api/test/jest/api/registros-verificables-retirados.spec.ts` — 4 casos
+
+> V7.1 §7 · Los registros verificables propios de Afinia se retiraron (V01–V05).
+
+- **V7.1 §7 · Registros verificables retirados**
+  - V03: el estudiante no puede ver ni emitir registros propios
+  - V03: Dirección no activa la política ni emite pendientes
+  - V02: las rutas públicas de verificación responden neutro, también con un código real
+  - V05: el histórico se conserva (tablas y filas, sin mostrarse como credencial)
+
+### `api/test/jest/api/validacion-reforzada.spec.ts` — 16 casos
+
+> V9 · Validación reforzada de credenciales externas, de punta a punta.
+
+- **V9 · Validación reforzada (API)**
+  - el mismo archivo registrado después por otro estudiante queda Observado; el primero no
+  - el mismo código de credencial (con otro formato) registrado por otro estudiante queda Observado
+  - el mismo enlace individual de verificación registrado por otro estudiante queda Observado
+  - una imagen con parámetros de Stable Diffusion queda Observada por IA
+  - una imagen pasada por Photoshop no se acusa, pero queda con la advertencia
+  - código impreso editado con el QR original: QR y código no coinciden
+  - el estudiante ve las señales; el validador quedó en la versión 4
+  - **correos personales comprobados**
+    - agregar envía un código (correo simulado) y queda pendiente
+    - el correo institucional propio no se agrega, ni un correo inválido
+    - reenviar antes de un minuto no se permite
+    - un código incorrecto no comprueba; cinco errores invalidan el código
+    - con el código correcto queda comprobado
+    - otro estudiante no puede reclamar un correo ya comprobado, ni confirmar uno ajeno
+    - el validador usa el correo comprobado como correo del estudiante
+    - un docente no usa esta función
+    - quitar el correo lo borra
+
+### `api/test/jest/unit/afinidad-factores.spec.ts` — 0 casos
+
+> Capítulo III, §3.2.1 — Motor de Afinidad V2: rendimientos decrecientes. Casos PU-AFI-01 (actividades) y PU-AFI-02 (proyectos) del documento de grado.
+
+- **PU-AFI-01 · Factor decreciente para actividades**
+- **PU-AFI-02 · Factor decreciente para proyectos**
+
+### `api/test/jest/unit/apellidos.spec.ts` — 8 casos
+
+> V5-04 / V5-05 (A01–A03): primer apellido obligatorio, segundo opcional y apellidos heredados que no se parten por suposición.
+
+- **V5-04 · apellidos**
+  - A01: primer apellido y segundo vacío → éxito, apellido completo = el primero
+  - los dos apellidos componen el apellido completo
+  - A02: «Pérez García» heredado se conserva y NO se asigna como dos apellidos
+  - A02: un apellido compuesto como «De la Cruz» tampoco se parte
+  - un apellido heredado de una sola palabra se separa sin ambigüedad
+  - sin ningún apellido no hay nada que guardar
+- **V5-05 · plantilla del padrón (A03)**
+  - la plantilla nueva compone last_name y conserva los dos apellidos
+  - la plantilla anterior no se toca (sin desplazar columnas)
+
+### `api/test/jest/unit/credenciales-cripto.spec.ts` — 16 casos
+
+> V8 · Núcleo criptográfico de los registros verificables, sin base de datos.
+
+- **V8 · Ed25519 y claves**
+  - RFC 8032, prueba 1: clave pública y firma del mensaje vacío
+  - Multikey y did:key de Ed25519 empiezan por z6Mk y van y vuelven
+  - la semilla derivada es estable y distinta por contexto; la configurada acepta hex y base64url
+- **V8 · Codificaciones**
+  - RFC 8785: números, escapes y orden de claves por unidades UTF-16
+  - base58btc y CRC-32 con vectores conocidos
+- **V8 · Data Integrity eddsa-jcs-2022**
+  - firma y verifica; el orden de las claves no importa
+  - detecta un cambio en el contenido, en la prueba o en la clave
+  - VC-JWT EdDSA: verifica y rechaza alg none y la carga cambiada
+- **V8 · Lista de estado y bitácora**
+  - Bitstring Status List: 131 072 bits, el índice 0 es el bit alto del primer byte
+  - cada eslabón depende del anterior: cambiar uno rompe la cadena
+- **V8 · Código público**
+  - formato, control Luhn mod 32 y normalización de lo que escribe una persona
+  - detecta todo error de un solo carácter
+- **V8 · Insignias horneadas, PDF y QR**
+  - el PNG horneado lleva la credencial exacta y sigue siendo un PNG válido
+  - el SVG horneado también, y escapa el título
+  - el PDF es determinista, lleva el código, el enlace y el adjunto, y un cambio cambia su huella
+  - el QR de verificación se vuelve a leer con jsQR
+
+### `api/test/jest/unit/inscripcion-admision-asistencia.spec.ts` — 21 casos
+
+> V5 §6: reglas puras de inscripción, admisión y asistencia, con el reloj fijado.
+
+- **V5 §6.1 · admisión automática**
+  - una interna abierta y sin cupo admite sola (C06)
+  - V6 §4.1: abierta con cupo también admite sola (por orden, hasta llenarlo)
+  - en modo por aprobación decide el responsable
+  - en una externa la aceptación es del proveedor: nunca automática
+- **V5 §5.5 · «ya empezó» se compara al minuto con tolerancia**
+  - el mismo minuto cuenta como empezado aunque pasaron 23 s (B04)
+  - dentro de la tolerancia (2 min) cuenta como empezado
+  - fuera de la tolerancia todavía no empezó
+  - sin fecha no empezó
+- **V5 §5.5 · publicar con inicio «ahora» (B04, B05)**
+  - B04: hora local 18:33 y selector 18:33 (pasaron 23 s) → se puede publicar
+  - dentro de la tolerancia (hace 2 min) todavía se puede
+  - fuera de la tolerancia (hace 3 min) ya no
+  - B05: a las 23:59, un evento de las 08:00 no se publica como futuro
+- **V5 §6 / ND-06 · cuándo se registra la asistencia**
+  - no antes de que empiece el evento (C03)
+  - sí durante el evento
+  - sí dentro de la ventana de regularización después del fin (C07)
+  - vencida la ventana, la corrige Dirección (C07)
+  - con el acta cerrada, nunca por la vía ordinaria
+- **V5 §6 · la asistencia exige admisión**
+  - una solicitud pendiente con cupo no tiene asistencia hasta que la admitan
+  - una solicitud anterior a V5 en una abierta sin cupo cuenta como admitida
+  - admitido sí
+  - no admitido, interesado o dado de baja, no (C08)
+
+### `api/test/jest/unit/manifiestos.spec.ts` — 7 casos
+
+> Los lectores de manifiestos lineales dan exactamente el mismo resultado que las expresiones regulares que reemplazan (SonarQube S8786), sobre miles de entradas armadas con líneas reales de pnpm-lock y pyproject y con caracteres sueltos que fuerzan los casos raros.
+
+- **Lectores de manifiestos equivalentes a sus expresiones regulares**
+  - bloqueImportadorRaiz con un pnpm-lock real
+  - bloqueImportadorRaiz = la expresión original (por líneas)
+  - bloqueImportadorRaiz = la expresión original (por caracteres)
+  - nombresEntreComillas con un pyproject real
+  - nombresEntreComillas = la expresión original
+  - la clase de espacios de una misma línea (Dockerfile y compose) = [^\\S\\r\\n LS PS]
+  - separarNombreYDireccion = /^(.*)<([^>]+)>\\s*$/.exec
+
+### `api/test/jest/unit/reglas-negocio.spec.ts` — 12 casos
+
+> Jest — reglas de negocio deterministas (Investigación §3.1, «Prueba prioritaria»). Sin base de datos: las mismas funciones que usa la API.
+
+- **Afinidad: lo declarado no suma**
+  - intereses, preferencias y habilidades declaradas tienen tope 0 (un área de mejora no incrementa la afinidad)
+  - solo suman actividades, proyectos y credenciales, con topes 25/50/25 sobre 100
+  - un proyecto DECLARED o FLAGGED vale 0
+  - rendimiento decreciente: repetir lo mismo vale cada vez menos
+- **Actividades: solo CONFIRMED es experiencia**
+  - CONFIRMED actualiza la trayectoria como corroborada y es elegible para el currículo
+- **Proyectos: respaldo y requisitos**
+  - una captura no es fuente independiente: queda SUPPORTED
+  - señal técnica + otra persona que confirma: CORROBORATED; el repo ajeno no se atribuye
+  - un borrador no es elegible para el currículo
+  - para activar: cada área necesita una tecnología, y se nombra la que falta
+- **Credenciales: estado de validación**
+  - proveedor caído: INCONCLUSIVE, nunca REJECTED
+  - revisión manual sin prueba externa: INCONCLUSIVE
+  - los dominios oficiales no se comparan por subcadena
+
+### `api/test/jest/unit/texto.spec.ts` — 10 casos
+
+> Las utilidades de texto lineales dan exactamente el mismo resultado que las expresiones regulares que reemplazan (SonarQube S8786). Se comparan ambas sobre miles de entradas aleatorias, armadas con los caracteres que importan a cada expresión, además de casos escritos a mano.
+
+- **Utilidades de texto equivalentes a sus expresiones regulares**
+  - quitarBarrasFinales = replace(/\\/+$/, "")
+  - recortarFinal con «.,;:» = replace(/[.,;:]+$/, "")
+  - recortarExtremos con «_» = replace(/^_+|_+$/g, "")
+  - recortarExtremos con « :.,-» = replace(/^[\\s:.,-]+|[\\s:.,-]+$/g, "") tras colapsar espacios
+  - tieneFormatoDeCorreo = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test
+  - ocultarCorreos = replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, ...)
+  - ocultarCorreosEnMensaje = replace(/[^\\s@\'"]+@[^\\s@\'"]+/g, ...)
+  - reemplazarEtiquetas = replace(/<[^>]+>/g, " ")
+  - cortarDesdeBarra = replace(/\\/.*$/, "")
+  - limpiarBordesDeLineas = replace(/[ \\t]*\\n[ \\t]*/g, "\\n")
+
+### `api/test/jest/unit/titular-de-pagina.spec.ts` — 3 casos
+
+> pageRecipientName ahora lee la página por pasos (SonarQube S5843) y debe dar exactamente lo mismo que la expresión única que reemplaza. Se comparan ambas sobre miles de entradas armadas con etiquetas, nombres, partículas, separadores y letras fuera del plano básico, además de casos escritos a mano.
+
+- **pageRecipientName equivale a la expresión única que reemplaza**
+  - casos escritos a mano
+  - etiqueta, separador y nombre combinados al azar
+  - piezas sueltas en cualquier orden
+
+### `api/test/jest/unit/transicion-actividades.spec.ts` — 1 casos
+
+> Capítulo III, §3.2.2 — Máquina de estados de las actividades. Casos PT-AFI-01 a PT-AFI-14 del documento de grado.
+
+- **Transiciones permitidas de actividades**
+- **Transiciones rechazadas de actividades**
+- **Permanencia en el mismo estado**
+  - PT-AFI-14: open → open se trata como válida
+
+### `api/test/jest/unit/validacion-reforzada.spec.ts` — 41 casos
+
+> V9 · Validación reforzada de credenciales externas (reglas puras).
+
+- **V9 · Forense de PDF**
+  - un PDF limpio de un sistema de certificados no tiene señales
+  - detecta Photoshop y Canva como editores, también en UTF-16 hexadecimal
+  - marca «Microsoft Print to PDF» solo como información (reimpresión)
+  - un XMP con IPTC trainedAlgorithmicMedia es contenido generado por IA (crítico)
+  - el historial XMP delata el editor aunque /Producer diga otra cosa
+  - un certificado sobre «Generative AI with Gemini» NO se marca como generado por IA
+  - fechas: modificado días después de creado y fecha futura
+  - un PDF sin firma guardado dos veces sobre sí mismo tiene ediciones sucesivas
+  - un PDF linealizado no cuenta su segunda marca %%EOF como edición
+  - lee cadenas con paréntesis anidados y escapes octales
+- **V9 · Firma digital de PDF**
+  - localiza la firma y comprueba integridad y firma
+  - con la raíz en el almacén de confianza y el emisor declarado, el documento está firmado por el emisor
+  - el mismo PDF declarado como de Cisco no está firmado por el emisor
+  - sin la raíz pública, la firma es válida pero «sin confianza» (información, no acusación)
+  - cambiar un solo byte firmado (el nombre) rompe la firma
+  - agregar una página después de firmar es una edición posterior (crítica)
+  - redefinir el flujo de contenido existente después de firmar también se detecta
+  - agregar solo datos de validación a largo plazo (DSS) es benigno
+- **V9 · Forense de imágenes**
+  - un PNG sin metadatos no tiene señales y tiene hash perceptual
+  - PNG con Software = Photoshop → editor de imágenes
+  - PNG de Stable Diffusion (AUTOMATIC1111) → IA
+  - un bloque «prompt» cualquiera no se confunde con ComfyUI
+  - PNG con XMP IPTC trainedAlgorithmicMedia → IA
+  - PNG con manifiesto C2PA de ChatGPT → IA; de Photoshop → credenciales de contenido + editor
+  - JPEG con EXIF Software = GIMP → editor; con bloque Photoshop (APP13) → editor
+  - el hash perceptual reconoce la misma imagen recomprimida y distingue otra
+- **V9 · Programas y marcas**
+  - clasifica programas
+  - solo marcas explícitas de IA
+- **V9 · QR frente al código impreso**
+  - el código impreso dentro del QR es coherente
+  - mismo formato, distinto número: el código impreso se editó y el QR quedó
+  - un UUID de insignia en el QR no se confunde con el número del certificado
+  - sin código impreso o sin QR no hay nada que contradecir
+- **V9 · Normalización para comparar entre estudiantes**
+  - códigos
+  - enlaces individuales sí, portadas no
+- **V9 · Conector de Credly**
+  - reconoce los enlaces públicos y arma la API oficial
+  - la aserción debe ser la de esa insignia
+  - de punta a punta con respuestas simuladas: destinatario por correo comprobado y emisor IBM
+- **V9 · Decisiones**
+  - la firma digital del emisor corrobora aunque su página no responda; una contradicción oficial gana
+  - firmante frente a emisor declarado
+  - emisor de una insignia: por nombre o por dominio propio, nunca por la plataforma
+  - el catálogo de proveedores dice qué está integrado
+
+## Seguridad (Jest)
+
+Comando: `npm run pruebas:seguridad`
+
+### `api/test/seguridad/api.spec.ts` — 44 casos
+
+> Pruebas de seguridad — API real en memoria contra `afinia_test` (capítulo III, sección 3.4).
+
+- **Pruebas de seguridad de la API (afinia_test)**
+  - **PS-AUT · Autenticación y cuentas**
+    - PS-AUT-01 las contraseñas se guardan con bcrypt (costo ≥ 10) y nunca en texto plano
+    - PS-AUT-02 el inicio de sesión responde igual si la contraseña es incorrecta o si la cuenta no existe
+    - PS-AUT-03 al suspender una cuenta, su token vigente y su sesión dejan de valer de inmediato y el cambio queda auditado
+    - PS-AUT-04 la aplicación móvil solo admite cuentas de estudiantes
+    - PS-AUT-05 no existe un registro público de cuentas
+    - PS-AUT-06 ni siquiera Administración puede crear otra cuenta de administrador desde la API
+    - PS-AUT-07 la política de contraseñas se aplica también al restablecerla
+  - **PS-SES · Sesiones y tokens**
+    - PS-SES-01 el token de renovación se guarda solo como huella SHA-256
+    - PS-SES-02 cada renovación entrega un token nuevo y el anterior deja de servir al vencer la gracia
+    - PS-SES-03 cerrar sesión revoca el token de renovación
+    - PS-SES-04 «cerrar todas las sesiones» revoca cada sesión abierta y queda auditado
+    - PS-SES-05 un token alterado para suplantar a otra cuenta se rechaza
+    - PS-SES-06 un token sin firma (algoritmo «none») se rechaza
+    - PS-SES-07 un token firmado con otra clave se rechaza
+    - PS-SES-08 un token vencido se rechaza aunque la firma sea válida
+    - PS-SES-09 el rol escrito dentro de un token válido no otorga permisos: se lee de la base
+    - PS-SES-10 la web recibe la renovación en una cookie HttpOnly limitada a /api/auth, nunca en el cuerpo
+  - **PS-ACC · Control de acceso**
+    - PS-ACC-01 un estudiante no accede a la gestión de cuentas ni puede elevar su propio rol
+    - PS-ACC-02 Docente, Dirección y Sociedad Científica no acceden a la gestión de cuentas
+    - PS-ACC-03 un estudiante no modifica el proyecto de otra persona
+    - PS-ACC-04 el borrador privado de otro estudiante no es visible
+    - PS-ACC-05 los campos no permitidos se rechazan (asignación masiva)
+    - PS-ACC-06 un identificador mal formado se rechaza sin provocar un error interno
+  - **PS-INY · Inyección y validación de entradas**
+    - PS-INY-02 una inyección en el inicio de sesión se rechaza por validación, sin error interno
+    - PS-INY-03 el HTML escrito por un usuario se guarda como texto y se devuelve como JSON
+    - PS-INY-04 un cuerpo JSON mal formado se rechaza sin exponer detalles internos
+    - PS-INY-05 una ruta de archivo con recorrido de directorios no sale del almacenamiento
+  - **PS-ARC · Archivos y evidencias**
+    - PS-ARC-01 un ejecutable con extensión .pdf se rechaza por su contenido real
+    - PS-ARC-02 un SVG o un HTML con código se rechazan aunque se declaren como imagen
+    - PS-ARC-03 un archivo cuyo tipo declarado no coincide con su contenido se rechaza
+    - PS-ARC-04 un archivo de más de 10 MB se rechaza
+    - PS-ARC-05 un archivo vacío se rechaza
+    - PS-ARC-06 el nombre enviado por el usuario no decide dónde se guarda el archivo
+    - PS-ARC-07 la evidencia la descarga su titular con cabeceras seguras; otra cuenta recibe lo mismo que si no existiera
+    - PS-ARC-08 un archivo subido que no pertenece a ninguna evidencia no se entrega, ni siquiera a quien lo subió
+  - **PS-ABU · Abuso de los flujos de cuenta**
+    - PS-ABU-01 la activación y la recuperación solo atienden correos institucionales
+    - PS-ABU-02 pedir de nuevo la activación respeta la espera entre reenvíos y no duplica correos
+    - PS-ABU-03 el código de 6 dígitos se anula tras 10 intentos fallidos: después ni el código correcto sirve
+    - PS-ABU-04 enlaces y códigos se guardan como huellas, y pedir uno nuevo anula el anterior
+  - **PS-AUD · Auditoría**
+    - PS-AUD-01 un estudiante no puede consultar, alterar ni borrar la auditoría
+    - PS-AUD-02 los cambios de cuenta y el cierre de sesiones quedan con actor y fecha
+  - **PS-PRI · Privacidad del perfil**
+    - PS-PRI-01 el perfil compartible está desactivado por defecto y responde como si no existiera
+    - PS-PRI-02 publicado, no expone el correo ni el código universitario; al rotar el enlace, el anterior deja de funcionar
+    - PS-PRI-03 la búsqueda de compañeros nunca devuelve correos
+
+### `api/test/seguridad/http.spec.ts` — 8 casos
+
+> Pruebas de seguridad — API arrancada como en producción (capítulo III, 3.4).
+
+- **Pruebas de seguridad HTTP con el perfil de producción**
+  - **PS-CFG · Configuración expuesta**
+    - PS-CFG-05 las respuestas llevan las cabeceras de seguridad y no revelan la tecnología del servidor
+    - PS-CFG-06 CORS solo autoriza el origen de la aplicación web
+    - PS-CFG-07 la documentación interactiva (Swagger) no se publica en producción
+    - PS-CFG-08 los errores tienen una forma única, con identificador y sin detalles internos
+    - PS-CFG-09 un cuerpo JSON de más de 256 KB se rechaza antes de procesarse
+    - PS-CFG-10 en producción la cookie de sesión de la web solo viaja por HTTPS
+  - **PS-ABU · Limitación de intentos (valores de producción)**
+    - PS-ABU-05 tras 10 intentos de inicio de sesión en un minuto, la misma dirección recibe 429
+    - PS-ABU-06 tras 5 solicitudes de activación o recuperación en un minuto, la misma dirección recibe 429
+
+### `api/test/seguridad/reglas.spec.ts` — 6 casos
+
+> Pruebas de seguridad — reglas puras (capítulo III, sección 3.4).
+
+- **PS-CON · Política de contraseñas**
+  - PS-CON-09 se acepta una contraseña que cumple la política
+- **PS-CFG · Arranque seguro en producción**
+  - PS-CFG-01 sin secreto de firma, o con el valor de ejemplo, la API no arranca en producción
+  - PS-CFG-02 el secreto de renovación debe ser propio y distinto del de acceso
+  - PS-CFG-03 en producción CORS exige una lista explícita de orígenes
+  - PS-CFG-04 una configuración de producción incompleta o insegura detiene el arranque
+- **PS-SSRF · Verificador de enlaces frente a solicitudes a recursos internos**
+  - **redirección hacia una dirección interna**
+    - PS-SSRF-11 una redirección hacia el servicio de metadatos se bloquea en el segundo salto
+
+## Playwright Test (Chromium, Firefox, WebKit)
+
+Comando: `npm run pruebas:playwright`
+
+### `pruebas-e2e/01-acceso.spec.ts` — 4 casos
+
+- **Acceso: inicio de sesión y recuperación**
+  - pantalla de inicio de sesión
+  - contraseña incorrecta: mensaje genérico, sin entrar
+  - recuperar contraseña: respuesta que no revela si la cuenta existe
+  - inicio de sesión correcto lleva al panel del estudiante
+
+### `pruebas-e2e/02-estudiante.spec.ts` — 2 casos
+
+- **Estudiante: perfil, actividades, proyectos, evidencias, afinidad y recomendaciones**
+  - primera vez: el estudiante llega a la bienvenida (onboarding) antes que al resto
+  - recorrido completo del estudiante
+
+### `pruebas-e2e/03-personal.spec.ts` — 4 casos
+
+- **Paneles del personal según sus permisos**
+  - docente: panel académico, estudiantes de su alcance, actividades y puntos
+  - dirección: aprobaciones, actividades, credenciales y analítica
+  - sociedad científica: inicio, actividades y participantes
+  - administración: usuarios, importación con previsualización, criterios y auditoría
+
+### `pruebas-e2e/04-negativos.spec.ts` — 3 casos
+
+- **Casos negativos de acceso**
+  - sin sesión, una ruta privada lleva al inicio de sesión
+  - un estudiante no entra a la administración
+  - un docente no entra a las aprobaciones de Dirección
+
+### `pruebas-e2e/05-v5.spec.ts` — 5 casos
+
+> Cierre V5: las pantallas nuevas y los flujos que cambiaron, por rol, en los tres navegadores. Solo se lee y se prueba la interfaz: nada se publica ni se concede, para que la base de pruebas quede igual.
+
+- **V5: pantallas nuevas y flujos que cambiaron**
+  - estudiante: proyectos de la carrera, alta guiada por repositorio e imágenes
+  - estudiante: biblioteca con material y resumen con su aviso
+  - docente: proponer puntos por proyecto o recurso completado
+  - dirección: autonomía docente, recursos por semestre e historial de puntos
+  - administración: la autonomía docente es de Dirección
+
+## E2E propias contra la API y la web reales
+
+Comando: `node scripts/<archivo>`
+
+### `scripts/e2e-ai-provider.mjs` — 37 casos
+
+> Especificación V2 §43, §44, §84 — el asistente de IA con un proveedor real del protocolo `openai_compatible`, sin depender de ningún modelo externo.
+
+- IA.0 HELP_VIDEO_URL de YouTube se inserta sin cookies
+- IA.1 La API usa el adaptador configurado por entorno
+- IA.2 El estudiante ve solo sus tareas
+- IA.3 Devuelve la propuesta con su ejecución registrada
+- IA.4 Habla el protocolo: /chat/completions, Bearer y modelo
+- IA.5 §43.4 Correo y teléfono no salen hacia el proveedor
+- IA.6 §61.3 La instrucción prohíbe inventar experiencia, cargos o cifras
+- IA.7 Toda sugerencia viaja con su advertencia
+- IA.8 §43.3 Se registra proveedor, modelo, tarea, huella, resultado y aceptación pendiente
+- IA.9 §43.4 La entrada no se guarda, solo su huella
+- IA.10 §43.3 Solo quien la pidió la acepta; aceptar dos veces no cambia la fecha
+- IA.11 §5.3 Aceptar una sugerencia no toca la afinidad
+- IA.12 §43.3 accepted_by queda con quien la adoptó
+- IA.13b §61.3 El texto generado entra al CV solo después de aceptarlo
+- IA.13c §61.3 La aprobación de otro no sirve
+- IA.13 §61.3 Si la propuesta trae cifras que el texto no tenía, se descarta
+- IA.14 Las etiquetas se normalizan, sin duplicados ni marcas
+- IA.15 Para una tecnología sin regla, la IA propone un área del catálogo
+- IA.16 §23.3 Un área que no existe en el catálogo no se acepta
+- IA.17 §23.3 Con regla canónica no se consulta a la IA
+- IA.18 Resume las evidencias del proyecto
+- IA.19 §43.4 Solo viajan metadatos: dominio del enlace, sin parámetros ni nombre del estudiante
+- IA.20 TeacherScope rige también para la IA
+- IA.21 §43.3 Explica la inconsistencia sin cambiar el nivel de respaldo
+- IA.22 La narrativa viaja junto a las cifras de las que sale
+- IA.23 §63 Una cifra que no está en los datos invalida la narrativa
+- IA.23b §64 La Sociedad recibe narrativa solo sobre sus actividades
+- IA.23c El docente no pide narrativa de la carrera
+- IA.24 Si el proveedor tarda más del límite, se responde sin romper nada
+- IA.25 Y la ejecución fallida queda registrada con su motivo
+- IA.26 La clave nunca aparece en respuestas ni registros, aunque el proveedor la repita
+- IA.27 Las reglas actúan primero, con o sin IA
+- IA.28 Lo ambiguo lo marca la IA, con motivo y sugerencia
+- IA.29 Marcado, no se comparte: no se puede invitar
+- IA.30 Corregido el nombre, ya se puede invitar
+- IA.31 Si vuelve a quedar marcado, la invitación deja de mostrarse
+- IA.32 §44 Si la IA falla, no bloquea: las reglas ya aprobaron
+
+### `scripts/e2e-batch-1.mjs` — 59 casos
+
+> BATCH 1 — Identidad y seguridad.
+
+- B1.1 La previsualización responde
+- B1.2 Dos filas válidas se marcan como NEW
+- B1.3 Tres filas defectuosas se marcan como INVALID
+- B1.4 El rechazo explica el motivo fila por fila
+- B1.5 Un correo fuera del dominio institucional se rechaza (§11)
+- B1.6 Previsualizar NO crea cuentas
+- B1.7 Aplicar responde
+- B1.8 Se crean exactamente las dos cuentas válidas
+- B1.9 La cuenta importada existe
+- B1.10 Nace en PENDING_ACTIVATION, no utilizable
+- B1.11 El padrón produce estudiantes
+- B1.12 Reimportar el mismo archivo no cambia nada: UNCHANGED
+- B1.13 Aplicar la reimportación no duplica cuentas
+- B1.14 Un semestre distinto se marca como UPDATE
+- B1.15 La cuenta sigue existiendo tras actualizar
+- B1.16 Un correo ya asignado a otro código es CONFLICT, no se resuelve solo
+- B1.17 Un código repetido dentro del propio archivo es CONFLICT
+- B1.18 Una cuenta ausente del archivo nuevo NO se desactiva
+- B1.19 El historial de importaciones queda registrado
+- B1.20 El detalle conserva las cinco filas con su veredicto
+- B1.21 Un estudiante NO puede importar padrón -> 403
+- B2.1 La importación envió la invitación al correo institucional
+- B2.2 Reenviar enseguida se frena: evita llenar el buzón y caer en spam -> 429
+- B2.2b Pasada la pausa, el reenvío funciona y no le entrega el código al administrador
+- B2.2c El reenvío emite un token distinto
+- B2.3 El token anterior queda revocado, y se dice por qué -> 400
+- B2.4 Menos de 12 caracteres -> 400
+- B2.5 La contraseña no puede contener el correo -> 400
+- B2.6 Activación con token válido -> 200
+- B2.7 El token usado no vuelve a servir -> 400
+- B2.8 Tras activar, la cuenta inicia sesión
+- B2.9 El login entrega también un refresh token (§14)
+- B2.10 No se reenvía activación de una cuenta ya activada -> 400
+- B2.11 La respuesta es idéntica exista o no la cuenta
+- B3.1 El refresh entrega un access token nuevo
+- B3.2 El refresh token rota en cada uso
+- B3.3 Recarga en medio de la renovación: el token recién reemplazado sirve y emite otro
+- B3.3e F5 repetido (varias renovaciones perdidas seguidas): la sesión sigue viva
+- B3.3c Tras una renovación normal con el token nuevo, el anterior ya no sirve -> 401
+- B3.3d Dos renovaciones simultáneas con el mismo token: las dos responden 200
+- B3.3b El access token renovado identifica al mismo usuario
+- B3.4 El usuario ve sus sesiones abiertas
+- B3.5 Cerrar sesión responde 200
+- B3.6 Tras cerrar sesión, su refresh token no sirve -> 401
+- B3.7 Se solicita el restablecimiento
+- B3.8 El administrador suspende la cuenta
+- B3.9 Suspender revoca las sesiones abiertas de inmediato -> 401
+- B3.10 Una cuenta suspendida no inicia sesión -> 401
+- B3.11 Reactivar devuelve el acceso
+- B4.1 El endpoint responde
+- B4.2 Un docente sin semestres NO recibe el conteo de la carrera
+- B4.3 Tampoco recibe la lista nominal de estudiantes incompletos
+- B4.4 Ni el mapa de afinidad de la carrera
+- B4.5 El endpoint responde
+- B4.6 El reporte declara los semestres a los que se limita
+- B4.7 El director sí ve el agregado de toda la carrera
+- B4.8 El docente nunca ve más estudiantes que el total de la carrera
+- B5.1 Sin sesión, la descarga se rechaza antes de mirar el archivo -> 401
+- B5.2 Un intento de recorrido de rutas no alcanza nada fuera del almacén
+
+### `scripts/e2e-batch-10.mjs` — 42 casos
+
+> BATCH 10 — Reportes y analítica.
+
+- B10.1 El estudiante consulta su evolución
+- B10.2 Hay al menos dos cálculos registrados: sin eso no hay evolución
+- B10.3 Cada punto trae lo que §63 enumera: área, afinidad, respaldo y nivel
+- B10.4 Y su periodo
+- B10.5 También se puede leer por área, que es como se mira una evolución
+- B10.6 No aparece ninguna palabra predictiva (§63)
+- B10.7 Y la respuesta dice explícitamente qué no es
+- B10.8 El docente ve la evolución de un estudiante de su semestre
+- B10.9 Y NO la de uno fuera de su alcance (§68)
+- B10.10 Un estudiante no consulta la evolución de otro -> 403
+- B10.11 La dirección consulta el mapa de áreas
+- B10.12 El umbral configurado viaja en la respuesta (§65)
+- B10.13 El área aparece en el mapa
+- B10.14 Pero su desglose NO se publica: son menos de cinco (§65)
+- B10.15 Se conserva el grupo y su tamaño: la dirección necesita saber que existe
+- B10.16 Y se suprime lo que permitiría deducir a una persona (§65)
+- B10.17 Con el motivo escrito, en vez de un hueco sin explicar
+- B10.18 Por encima del umbral, el desglose se publica normalmente
+- B10.19 Con afinidad y respaldo juntos (§69)
+- B10.20 La dirección consulta las tendencias
+- B10.21 Evolución de interés por área (§64)
+- B10.22 Evolución de participación (§64)
+- B10.23 Áreas predominantes por semestre (§64)
+- B10.24 Tecnologías más presentes (§64)
+- B10.25 Actividades con mayor participación (§64)
+- B10.26 Ninguna palabra predictiva en todo el reporte (§64)
+- B10.27 Los semestres con menos de cinco estudiantes no se desglosan (§65)
+- B10.28 Sus áreas predominantes no viajan: con dos, dicen quién es quién
+- B10.29 Un docente no consulta las tendencias de la carrera -> 403
+- B10.30 Un estudiante tampoco -> 403
+- B10.31 El docente consulta el respaldo de su grupo
+- B10.32 Y la respuesta declara a qué semestres se limita (§68)
+- B10.33 Un docente sin semestres asignados recibe respuesta, no un error
+- B10.34 Pero vacía: sin alcance no ve la carrera entera (§68)
+- B10.35 Sin alcance, el panel no cuenta ningún estudiante (§68)
+- B10.36 Con alcance, cuenta los suyos y no a toda la carrera
+- B10.37 La sociedad consulta sus métricas
+- B10.38 Aparece la actividad que organizó
+- B10.39 Y NO las de otros: §65 le concede las suyas (§65)
+- B10.40 Sin afinidades: no forman parte de lo que §65 le concede
+- B10.41 Ni correos de quienes se inscribieron
+- B10.42 Un docente no entra por esta puerta -> 403
+
+### `scripts/e2e-batch-11.mjs` — 46 casos
+
+> BATCH 11 — Hardening final.
+
+- B11.1 Una petición mal formada responde 400
+- B11.2 Con `code` y `message` (§103)
+- B11.3 Y `details` con lo que falló, campo por campo (§103)
+- B11.4 Y el `requestId` para poder rastrearlo (§103)
+- B11.5 Ningún mensaje de validación llega en inglés
+- B11.6 Incluido el rechazo de un campo que no existe
+- B11.7 Sin sesión -> 401 UNAUTHENTICATED
+- B11.8 Sin permiso -> 403 FORBIDDEN
+- B11.9 Inexistente -> 404 NOT_FOUND
+- B11.10 Ninguna respuesta de error incluye una traza (§103)
+- B11.11 Ni el nombre de una tabla, columna o restricción
+- B11.12 Toda respuesta trae su identificador de petición (§102)
+- B11.13 Y es distinto en cada una
+- B11.14 Un identificador entrante se conserva: la traza cruza servicios
+- B11.15 Uno con caracteres fuera del alfabeto se descarta y se genera otro (§102)
+- B11.15b Y uno desmedido se recorta: no se registra una línea de 400 caracteres
+- B11.16 `X-Content-Type-Options: nosniff` (§84)
+- B11.17 HSTS presente (§84)
+- B11.18 Sin `X-Powered-By`: no se anuncia con qué está hecho
+- B11.19 Un origen no autorizado no recibe permiso (§84)
+- B11.20 Un cuerpo desmedido se rechaza en vez de procesarse (§84)
+- B11.21 El estudiante sube un archivo
+- B11.22 Y la adjunta a una evidencia suya
+- B11.23 La evidencia publica una URL de descarga
+- B11.24 Sin sesión, la descarga se niega (§83)
+- B11.25 Con sesión ajena, tampoco: la autorización mira de quién es (§83)
+- B11.26 Su dueño sí la descarga
+- B11.27 El estudiante borra su evidencia
+- B11.28 Y el archivo deja de ser accesible (§86)
+- B11.29 Inicia sesión y obtiene sus dos tokens
+- B11.30 El token de acceso funciona
+- B11.31 Tras cerrar sesión, el token de refresco ya no sirve (§14)
+- B11.32 Un DELETE da de baja: el estado pasa a inactivo (§85)
+- B11.33 Y la cuenta ya no puede entrar
+- B11.34 Pero la cuenta sigue existiendo, con su historial (§85)
+- B11.35 Una cuenta con perfil estudiantil NO se borra -> 409 (§85)
+- B11.36 Y se explica qué hacer en su lugar
+- B11.37 El perfil del estudiante quedó intacto
+- B11.38 Una cuenta sin perfil sí se borra, bajo esa condición (§85)
+- B11.41 Hay un archivo adjuntado y otro recién subido
+- B11.42 Un estudiante no puede lanzarla (§136)
+- B11.43 La administración sí, y dice cuántos quitó
+- B11.44 El archivo en curso sigue ahí: la gracia lo protege (§136)
+- B11.45 Y el archivo adjuntado tampoco se tocó
+- B11.39 Los cuatro se rechazan, incluido el enlace sin esquema (§84)
+- B11.40 Y un https normal se acepta
+
+### `scripts/e2e-batch-2.mjs` — 65 casos
+
+> BATCH 2 — Perfil y onboarding.
+
+- B2.1 El estudiante crea su perfil
+- B2.2 El perfil nace con el semestre que fijó la administración en el alta
+- B2.3 El estudiante NO puede declarar su semestre -> 400
+- B2.4 Tampoco su código universitario -> 400
+- B2.5 Ni por el endpoint del administrador -> 403
+- B2.6 El administrador fija semestre y código
+- B2.7 El semestre queda registrado
+- B2.8 Un semestre fuera de 1-8 se rechaza -> 400
+- B2.9 Edita biografía, disponibilidad y preferencias
+- B2.10 La disponibilidad persiste (§17.2)
+- B2.11 Las preferencias de colaboración persisten
+- B2.12 Una disponibilidad inventada se rechaza -> 400
+- B2.13 El estudiante obtiene el cuestionario
+- B2.14 Tiene entre 10 y 15 preguntas, como exige §16
+- B2.15 Todas son de selección simple o múltiple
+- B2.16 Ninguna pregunta se queda sin opciones
+- B2.17 El cuestionario declara su versión
+- B2.18 Sin sesión no se obtiene -> 401
+- B2.19 El cuestionario es del estudiante: un docente no entra -> 403
+- B2.20 Un cuestionario a medias se rechaza -> 400
+- B2.21 Una opción inventada se rechaza -> 400
+- B2.22 Una pregunta inventada se rechaza -> 400
+- B2.23 Marcar más opciones de las permitidas se rechaza -> 400
+- B2.24 Dos respuestas en una pregunta simple se rechazan -> 400
+- B2.25 El cuestionario se registra
+- B2.26 Queda pendiente de confirmación
+- B2.27 Produce áreas sugeridas
+- B2.28 Las sugerencias vienen de mayor a menor afinidad aparente
+- B2.29 Se guarda con qué versión del cuestionario se respondió (§16)
+- B2.30 Tras responder, el estudiante sigue sin intereses: solo la confirmación los crea
+- B2.31 El sistema sabe que falta confirmar
+- B2.32 Se guardaron todas las respuestas, no solo el resultado (§16)
+- B2.33 Confirmar un área que el cuestionario no sugirió se rechaza -> 400
+- B2.34 La confirmación se acepta
+- B2.35 Se incorporan exactamente las áreas elegidas
+- B2.36 Ahora sí existen intereses efectivos
+- B2.37 Quedan marcados como venidos del cuestionario (§18)
+- B2.37b Entran con prioridad válida, la más sugerida primero (§18)
+- B2.38 Un cuestionario ya confirmado no se confirma dos veces -> 400
+- B2.39 Se puede volver a responder
+- B2.40 El historial conserva la pasada anterior, no la pisa
+- B2.41 La anterior queda marcada como sustituida
+- B2.42 Una pasada sustituida ya no se confirma -> 400
+- B2.43 «Ninguna de estas» es una respuesta válida y cierra el cuestionario
+- B2.44 Otro estudiante no puede confirmar un cuestionario ajeno -> 404
+- B2.45 Hay catálogo de habilidades
+- B2.46 Declarar un nivel responde 410 (retirado por la V2)
+- B2.47 En su lugar se declara interés por la tecnología
+- B2.48 Un tipo inventado se rechaza -> 400
+- B2.49 El resumen incluye la tecnología de interés
+- B2.50 Las tecnologías del resumen no traen nivel autodeclarado
+- B2.51 Interesarse por una tecnología no la vuelve «respaldada»
+- B2.52 El estudiante registra un proyecto con esa tecnología
+- B2.53 Un proyecto solo declarado (DECLARED) no respalda tecnologías (V2 §36)
+- B2.56 Declarar un área de mejora no mueve el puntaje de afinidad (§20)
+- B2.57 Pero el área sí queda registrada como objetivo personal
+- B2.58 El estudiante consulta su configuración
+- B2.59 El perfil compartible nace desactivado: compartir es una decisión
+- B2.60 Ningún campo se comparte por omisión
+- B2.61 Activa su perfil compartible y elige campos
+- B2.62 Los campos elegidos quedan activos
+- B2.63 Los que no eligió siguen apagados
+- B2.64 No existe forma de activar el correo institucional ni los archivos -> 400
+- B2.65 El sistema declara explícitamente qué queda siempre fuera
+- B2.66 La privacidad es del estudiante: un docente no la consulta -> 403
+
+### `scripts/e2e-batch-3.mjs` — 47 casos
+
+> BATCH 3 — Storage y validación.
+
+- B3.1 El estudiante sube un PDF
+- B3.2 La subida devuelve un identificador, no una URL reenviable (§27)
+- B3.3 Se calcula el SHA-256 del contenido (§28)
+- B3.4 El tipo se detecta del contenido
+- B3.5 Se conserva el tamaño real
+- B3.6 El nombre en disco no viene del cliente
+- B3.7 Un archivo que miente sobre su tipo se rechaza por su firma -> 400
+- B3.8 Un PNG válido se acepta
+- B3.9 Un PNG declarado como PDF se rechaza: el contenido manda -> 400
+- B3.10 Un archivo vacío se rechaza -> 400
+- B3.11 Subir sin sesión -> 401
+- B3.12 Otro estudiante NO puede adjuntar mi archivo (§27) -> 403
+- B3.13 Un identificador de archivo inventado -> 404
+- B3.14 Dos subidas del mismo contenido comparten huella
+- B3.15 La primera subida NO es duplicado de nada
+- B3.16 La segunda apunta a la primera como original
+- B3.17 El mismo contenido de otra persona no se marca como duplicado
+- B3.18 Se registra el certificado con su archivo
+- B3.19 La validación queda encolada al crear el certificado (§76)
+- B3.20 El worker la procesa
+- B3.21 El texto sale del PDF, sin necesidad de OCR (§29, paso 1)
+- B3.22 Se extrae el nombre del titular
+- B3.23 Se extrae el emisor
+- B3.24 Se extrae la fecha de emisión y se normaliza a ISO
+- B3.25 Se extrae el identificador de credencial
+- B3.26 Se extrae la URL de verificación de la anotación del PDF
+- B3.27 El nombre del papel corresponde al titular (§30)
+- B3.28 Documento legible y coherente -> SUPPORTED (§30)
+- B3.29 La respuesta declara que no se afirma autenticidad legal (§30)
+- B3.30 Un nombre que no corresponde se marca MISMATCH (§30)
+- B3.31 V3 §19 Con el nombre equivocado queda FLAGGED (no suma), por legible que sea
+- B3.32 Sin texto legible el resultado es INCONCLUSIVE, no un fallo (§29)
+- B3.33 El recurso NO se elimina por ser ilegible (§29)
+- B3.34 Sin nombre leído se dice UNKNOWN, no MISMATCH (§30)
+- B3.35 La validación reconoce que el contenido ya se había aportado (§28)
+- B3.… El sistema se niega a consultar: … (rechazado al validar la entrada)
+- B3.… El sistema se niega a consultar: …
+- B3.… Un servidor ausente es UNAVAILABLE, no BLOCKED (§31)
+- B3.… Sin enlace comprobable ni documento, el respaldo se queda en DECLARED
+- B3.… El administrador consulta la cola
+- B3.… La cola informa de cada estado de §76
+- B3.… Ninguna validación quedó en FAILED
+- B3.… Cada recurso tiene un solo trabajo, no uno por intento
+- B3.… Procesada la cola, no queda trabajo pendiente
+- B3.… Ningún trabajo queda atrapado en PROCESSING
+- B3.… Otro estudiante no consulta un veredicto ajeno -> 404
+- B3.… Un docente no administra la cola -> 403
+
+### `scripts/e2e-batch-4.mjs` — 48 casos
+
+> BATCH 4 — Actividades.
+
+- B4.1 El docente crea una actividad académica en su semestre
+- B4.2 El alcance por semestre queda registrado (§22)
+- B4.3 Queda como responsable, no solo como creador (§22)
+- B4.4 No puede dirigirla a un semestre fuera de su alcance -> 403
+- B4.5 Tampoco si mezcla uno suyo con uno ajeno -> 403
+- B4.6 Las extracurriculares son de la sociedad científica -> 403
+- B4.7 Un docente sin semestres habilitados no gestiona nada -> 403
+- B4.8 El director crea una actividad de carrera
+- B4.9 Una actividad de carrera no declara semestres: es de toda la carrera
+- B4.10 Un docente NO gestiona una actividad de toda la carrera -> 403
+- B4.11 Un docente de otro semestre tampoco la gestiona -> 403
+- B4.12 V3.2 §25 Otro docente del mismo semestre la consulta, pero no la gestiona
+- B4.13 No puede ampliar el alcance hasta abarcar semestres ajenos -> 403
+- B4.14 De borrador a inscripciones abiertas
+- B4.15 Se cierran las inscripciones
+- B4.16 Se pueden reabrir: cerrar y reabrir es una decisión ordinaria
+- B4.17 De inscripciones abiertas NO se vuelve a borrador -> 400
+- B4.18 El rechazo dice exactamente qué transición no existe
+- B4.19 Una actividad se puede cancelar
+- B4.20 Una actividad cancelada ya no cambia de estado -> 400
+- B4.21 El fin no puede ser anterior al inicio -> 400
+- B4.22 Se crea declarando habilidades
+- B4.23 El detalle publica las habilidades declaradas
+- B4.24 Una habilidad que no existe se rechaza -> 400
+- B4.25 Se pueden cambiar las habilidades
+- B4.26 El cambio reemplaza, no acumula
+- B4.27 Manifiesta interés
+- B4.28 Se inscribe
+- B4.29 Puede darse de baja antes de que le confirmen (§23)
+- B4.30 Y volver a inscribirse después
+- B4.31 Un docente fuera del alcance no confirma -> 403
+- B4.32 Un estudiante no se confirma a sí mismo -> 403
+- B4.33 El docente responsable sí confirma
+- B4.34 La participación confirmada sí alimenta la afinidad (§23)
+- B4.35 Ya confirmada, el estudiante no puede borrar su experiencia -> 400
+- B4.36 La confirmación queda auditada con su autor
+- B4.37 El responsable ve el registro del estudiante
+- B4.38 V5 La dirección ya no emite una constancia desde Afinia
+- B4.39 La participación queda registrada en su inscripción, sin constancia (§24, V5 §7)
+- B4.40 La constancia NO vuelve a sumar lo que la participación ya aportó (§24, §55)
+- B4.41 La participación aparece en el desglose: trazabilidad (§24)
+- B4.42 Con cero puntos, que es exactamente lo que significa «respalda, no suma»
+- B4.43 INVARIANTE: la suma del desglose sigue siendo el puntaje crudo del área (§52)
+- B4.44 Se publica una actividad en un área aislada
+- B4.45 Manifestar interés no suma afinidad: es intención (§23)
+- B4.46 Inscribirse tampoco: sigue sin haber ido (§23)
+- B4.47 El director confirma la participación
+- B4.48 Confirmar sí suma: ahí hubo experiencia (§23)
+
+### `scripts/e2e-batch-5.mjs` — 52 casos
+
+> BATCH 5 — Proyectos.
+
+- B5.1 El estudiante crea un proyecto sin aprobación previa
+- B5.2 Crear un proyecto por sí solo deja DECLARED (§32)
+- B5.3 El sistema explica por qué está en ese nivel
+- B5.4 El alta queda registrada en la bitácora (§41)
+- B5.5 Con su autor
+- B5.6 El responsable invita a un compañero
+- B5.7 El invitado ve la invitación
+- B5.8 La acepta
+- B5.9 Aceptar NO atribuye experiencia todavía (§33)
+- B5.10 Su contribución figura como no confirmada
+- B5.11 El responsable propone una contribución
+- B5.12 La propuesta sigue sin confirmar: la escribió otra persona (§33)
+- B5.13 Y sigue sin contar para su perfil
+- B5.14 Quien no es integrante no confirma nada -> 404
+- B5.15 El integrante confirma su contribución
+- B5.16 Queda marcada como confirmada por él
+- B5.17 Declara UNA tecnología, no las cuatro del proyecto (§34)
+- B5.17b V3 §22 Con repositorio, tecnologías, integrantes confirmados y evidencia, se activa
+- B5.18 Confirmada, el proyecto sí alimenta su afinidad (§33)
+- B5.19 Editar lo que ya confirmó exige que vuelva a revisarlo (§33)
+- B5.20 El integrante sube un archivo
+- B5.21 Y la adjunta al proyecto
+- B5.22 La evidencia queda a su nombre, no al del creador (§35)
+- B5.23 La evidencia figura en el desglose de quien la aportó (§35)
+- B5.23b Y NO en el del creador del proyecto (§35)
+- B5.24 La afinidad del creador NO cambia por una evidencia ajena (§35)
+- B5.24b Ni la del propio integrante: una evidencia respalda, no es un proyecto más (§55)
+- B5.25 No se puede adjuntar el archivo de otra persona -> 403
+- B5.26 Una evidencia de archivo sin storedFileId -> 400
+- B5.27 Con integrante aceptado y evidencia sube de DECLARED (§36)
+- B5.28 Y dice que es por el integrante aceptado
+- B5.29 Y por la evidencia
+- B5.30 Un proyecto sin repositorio se crea igual (§37)
+- B5.31 No hay nada que comprobar, y eso no lo penaliza
+- B5.32 Se queda en DECLARED, que es lo correcto
+- B5.33 Una demo que apunta al bucle local se rechaza (§31)
+- B5.34 Y el proyecto queda marcado, no eliminado (§36)
+- B5.33 Una demo que apunta al bucle local se rechaza (§31, al validar la entrada)
+- B5.34 El proyecto no llega a crearse con esa demo
+- B5.35 La respuesta declara qué significa «detectado» (§38)
+- B5.36 El docente registra retroalimentación
+- B5.37 Con retroalimentación el proyecto pasa a REVIEWED (§36, §40)
+- B5.38 La bitácora registra la invitación (§41)
+- B5.39 Y la aceptación
+- B5.40 Y la confirmación de contribución
+- B5.41 Y la evidencia añadida
+- B5.42 Y la retroalimentación
+- B5.43 Y cada cambio de nivel de respaldo
+- B5.44 Ningún evento guarda secretos en su metadato (§41)
+- B5.45 Un estudiante ajeno no la consulta
+- B5.46 El autor cambia la visibilidad
+- B5.47 El cambio de visibilidad queda en la bitácora (§41)
+
+### `scripts/e2e-batch-6.mjs` — 54 casos
+
+> Motor de Afinidad V3 (Especificación Maestra V2, §45 a §52, §81).
+
+- B6.1 Un interés declarado no produce afinidad, sea cual sea su prioridad (§45.1)
+- B6.2 Un área de mejora tampoco (§45.1)
+- B6.3 Sin trayectoria respaldada, el estado lo dice
+- B6.4 La escala es directa sobre 100 (§47)
+- B6.5 El motor vigente es la versión 4 o posterior (V3.1 §35; V3.2 la lleva a 5)
+- B6.6 Inscribirse no suma afinidad (§29)
+- B6.7 El docente responsable confirma
+- B6.8 Una participación confirmada vale 10 (§47.1)
+- B6.9 Y aporta 8 de respaldo; confirmar ya no emite una constancia (§49, V5 §7)
+- B6.10 La 2.ª vale el 70 % y la 3.ª el 50 %: 10 + 7 + 5 = 22 (§47.1)
+- B6.11 El respaldo sigue su escala sin constancias automáticas, bajo el tope de 20 (§49)
+- B6.12 El desglose registra el multiplicador de cada señal (§51)
+- B6.13 Y cuadra: base x multiplicador = puntos finales
+- B6.14 La 4.ª vale el 30 %: 22 + 3 = 25 (§47.1)
+- B6.15 Y ahí se detiene: el tope de actividades es 25 (§47.1)
+- B6.16 El desglose suma exactamente el puntaje del área (§51)
+- B6.17 El responsable registra el certificado que emitió la institución
+- B6.18 La afinidad NO cambia: la participación ya se contó (§46, §50)
+- B6.19 El respaldo sube y se detiene en el tope de 20 de actividades (§49)
+- B6.20 El documento figura en el desglose con cero de afinidad
+- B6.21 El estudiante registra un proyecto
+- B6.22 Un proyecto vacío (DECLARED) no suma afinidad ni respaldo (§36, §47.2)
+- B6.23 Con una evidencia sube a SUPPORTED (§36)
+- B6.24 Sin tecnologías confirmadas por el integrante, el proyecto no suma afinidad (§48)
+- B6.25 V4 §35.1 Un borrador no es trayectoria: tampoco suma respaldo
+- B6.25b §28 V4.1 §12 Activo, con la tecnología corroborada y una demo accesible (fuente independiente): CORROBORATED
+- B6.25c V4 §35.3 Sin tecnologías confirmadas por el integrante no suma afinidad; su respaldo sí cuenta (15)
+- B6.26 El responsable confirma las tecnologías que usó (§34)
+- B6.27 V4 §35.3 Ahora el proyecto CORROBORATED suma 18 en esa área
+- B6.28 Tres evidencias más no multiplican el proyecto (§38)
+- B6.29 Las cuatro evidencias figuran en «no contribuye», con su motivo
+- B6.30 Aceptar no atribuye experiencia por sí solo: falta confirmar su contribución (§33)
+- B6.31 V5-20 Una tecnología ajena al proyecto se rechaza: no suma, y no se le reparten las del proyecto
+- B6.31b V4 §35.3 Suma en el área de la tecnología que confirmó y está corroborada
+- B6.32 Y al responsable no se le atribuye la tecnología del compañero (§34)
+- B6.33 Participaciones y su constancia acreditan UNA familia, no dos (§49, §50)
+- B6.34 Con una sola familia el respaldo no es alto
+- B6.35 El estudiante adjunta un certificado
+- B6.36 Un certificado DECLARED no suma afinidad ni respaldo (§47.3, §49)
+- B6.37 SUPPORT_SCORE 0–100 y SUPPORT_LEVEL LOW/MEDIUM/HIGH (§49)
+- B6.38 Cortes de §49: 0–24 bajo, 25–59 medio
+- B6.39 Recalcular sin cambiar nada da exactamente el mismo resultado (§45)
+- B6.40 Cada contribución lleva familia, motivo, base, multiplicador y respaldo (§51)
+- B6.41 Y la versión del motor que la produjo (§51)
+- B6.42 El interés declarado figura como «no contribuye» con su motivo (§45.1)
+- B6.43 El motor publica versión 4 o posterior y máximo 100
+- B6.44 Topes por familia 25 / 50 / 25 y 0 para lo declarado (§47)
+- B6.45 Multiplicadores de §47
+- B6.46 Los pesos almacenados son los de §47 y lo declarado vale 0
+- B6.47 El historial conserva instantáneas V2 junto a las V3, cada una con su versión
+- B6.47 (sin datos de ejemplo: se omite la comprobación de historia V2)
+- B6.48 Un estudiante no puede recalcular el padrón -> 403
+- B6.49 Un docente tampoco -> 403
+- B6.50 El administrador sí, y el motor informa cuántos puso al día
+
+### `scripts/e2e-batch-7.mjs` — 57 casos
+
+> BATCH 7 — Recomendaciones.
+
+- B7.1 Un estudiante no incorpora recursos al catálogo -> 403
+- B7.2 Un docente propone, pero el catálogo lo cura la dirección (queda pendiente; V4.1)
+- B7.3 Un enlace que no es http ni https se rechaza -> 400
+- B7.4 La dirección incorpora un recurso
+- B7.5 Y queda registrado quién lo incorporó (§61)
+- B7.6 Con las habilidades que trabaja (§61, skills[])
+- B7.7 El mismo enlace dos veces se rechaza -> 409
+- B7.8 El estudiante recibe recomendaciones
+- B7.9 El taller de su área más fuerte está entre ellas
+- B7.10 El puntaje vive entre 0 y 100 (§60)
+- B7.11 INVARIANTE: los motivos suman exactamente el puntaje
+- B7.12 La afinidad y el respaldo nunca aportan más del 10 % (V2 §54)
+- B7.13 V3 §34 El interés explícito, venga por donde venga, no pasa del 40 %
+- B7.14 El área o tecnología a mejorar no pasa del 25 % (V2 §54)
+- B7.15 Y el contexto no pasa del 10 % (V2 §54)
+- B7.16 Ninguna recomendación aparece sin motivos (§60)
+- B7.17 Todas dicen qué se recomienda y cuánto encaja (§92)
+- B7.18 Y con qué área se relacionan (§92)
+- B7.19 Cada motivo declara qué señal lo originó (§92)
+- B7.20 En su área solo declarada no hay afinidad: lo declarado no suma (V2 §45.1)
+- B7.21 En la otra, ya construyó respaldo
+- B7.22 Un taller de su área de interés se recomienda por ese interés (V2 §54)
+- B7.23 Y también un laboratorio de prácticas del catálogo (§25)
+- B7.24 Ya no hay refuerzo de «construir experiencia»: V2 §54 no lo contempla
+- B7.25 V3 §34 La trayectoria (afinidad) no es motivo del ranking, ni siquiera en el área fuerte
+- B7.26 Con afinidad o respaldo todavía no altos, no recibe refuerzo de nivel
+- B7.27 El área de mejora se propone como área de fortalecimiento
+- B7.28 Marcarla NO aumentó su afinidad (§59, §20)
+- B7.29 El recurso se recomienda mientras está vigente
+- B7.30 La dirección lo retira
+- B7.31 Deja de recomendarse (§61)
+- B7.32 Y el estudiante ya no lo ve en el catálogo
+- B7.33 Pero se conserva históricamente para quien administra (§61)
+- B7.34 Pedir los retirados sin ser dirección no los revela
+- B7.35 Se sugieren posibles compañeros
+- B7.36 Entre ellos, quien domina lo que al estudiante le falta
+- B7.37 Y la primera razón es la habilidad faltante (§62)
+- B7.38 Con la habilidad nombrada, para que se entienda por qué
+- B7.39 La disponibilidad declarada también cuenta (§58, §62)
+- B7.40 Quien desactivó aparecer en sugerencias no aparece (§62)
+- B7.41 Ninguna tarjeta de compañero revela un correo
+- B7.42 Ni el puntaje del compañero
+- B7.43 No hay afinidad con el área nueva
+- B7.44 Ni se recomienda su taller
+- B7.45 Declara un interés más
+- B7.46 Declarar el interés no crea afinidad (V2 §45.1)
+- B7.47 Y las recomendaciones también, en la misma acción (§109)
+- B7.48 La recomendación nueva cita su motivo real: el interés, no una afinidad que no existe
+- B7.49 El estudiante guarda una recomendación
+- B7.50 Un recálculo no le quita lo que guardó (RN-16)
+- B7.51 Las reglas se consultan de solo lectura
+- B7.52 V6 §9.2 El reparto publicado es solo lo declarado (95: sin el 5 % de clics)
+- B7.53 V3 §34 / V6 §9.2 Es 40 / 30 / 15 / 10 de lo declarado en el perfil, sin clics ni afinidad
+- B7.54 V3 §34 / V6 §9.1 Sin refuerzo por afinidad ni efecto de «No me interesa»; se publica qué no cambia el orden
+- B7.55 Y las prioridades de §62, empezando por la habilidad faltante
+- B7.56 El detalle resuelve contra learning_resources (§61)
+- B7.57 Y dice quién publica el material
+
+### `scripts/e2e-batch-8.mjs` — 63 casos
+
+> BATCH 8 — Colaboración.
+
+- B8.1 El estudiante consulta su enlace compartible
+- B8.2 El identificador es opaco: ni correo, ni código, ni UUID (§43)
+- B8.3 Y el enlace no lleva dentro ningún identificador interno ni el correo
+- B8.4 El código QR es legible por un lector real
+- B8.5 Y contiene ÚNICAMENTE la URL del perfil compartible (§43)
+- B8.6 El estudiante rota su identificador
+- B8.7 Y el nuevo es distinto del anterior
+- B8.8 Los QR impresos con el anterior dejan de funcionar -> 404
+- B8.9 Un perfil sin publicar responde 404, no «existe pero está cerrado» (§44)
+- B8.10 Activa el perfil compartible y dos campos
+- B8.11 Ahora el enlace responde
+- B8.12 El nombre se muestra siempre: sin él no identifica a nadie
+- B8.13 La biografía, porque la activó
+- B8.14 Y sus áreas, porque las activó
+- B8.15 Las habilidades no aparecen: no activó esa casilla (§44)
+- B8.16 Tampoco sus proyectos
+- B8.17 Ni los puntajes: «áreas» y «afinidades» son casillas distintas (§44)
+- B8.18 Ningún correo institucional (§44)
+- B8.19 Ningún identificador interno (§44)
+- B8.20 Ni tokens ni archivos (§44)
+- B8.21 El estudiante registra tres proyectos con visibilidades distintas
+- B8.22 El marcado como visible en el perfil aparece
+- B8.23 El privado NO aparece (§106)
+- B8.24 Y «visible para docentes» tampoco: es otra decisión (§106)
+- B8.25 Consultar el perfil compartible no creó ningún contacto (§45)
+- B8.26 Nadie se envía una solicitud a sí mismo -> 400
+- B8.27 Bruno envía una solicitud tras escanear
+- B8.28 Insistir no crea una segunda solicitud -> 409
+- B8.29 Ana la ve entre las pendientes
+- B8.30 Sin revelar el correo de quien la envió (§44)
+- B8.31 Un tercero no puede responderla, y ni siquiera sabe que existe -> 404
+- B8.32 Ana la acepta y el contacto queda establecido (§45)
+- B8.33 Los dos se ven en su lista: una sola fila, sin lados que se desincronicen
+- B8.34 Listar, abrir, leer y escribir conversaciones -> 410 CHAT_RETIRED (§57)
+- B8.35 El motivo orienta a los canales de contacto (§59)
+- B8.36 Sin sesión sigue pidiendo autenticación
+- B8.37 Bruno y Ana siguen siendo contactos sin necesidad de chat
+- B8.45 Ana declara qué le falta al equipo (§46)
+- B8.46 Con habilidades requeridas y áreas preferidas (§46)
+- B8.47 El responsable pide candidatos
+- B8.48 Bruno aparece: cubre una de las habilidades que faltan
+- B8.49 Y la primera razón es la cobertura de habilidades (§47)
+- B8.50 Que nunca pasa del 50 % que le concede §47
+- B8.51 INVARIANTE: los motivos suman el puntaje
+- B8.52 Quien declaró no tener margen queda fuera del requisito de disponibilidad (§47)
+- B8.53 Y quien desactivó aparecer en sugerencias tampoco (§44, §62)
+- B8.54 El propio responsable no se sugiere a sí mismo
+- B8.55 Aparecer entre los candidatos NO le envió ninguna invitación (§47)
+- B8.56 Ana crea el equipo
+- B8.57 Solo el responsable invita -> 403
+- B8.58 Ana invita a Bruno
+- B8.59 Bruno la ve, con el objetivo del equipo
+- B8.60 La acepta y entra al equipo
+- B8.61 El equipo aparece en su lista
+- B8.62 Con su objetivo y las habilidades requeridas (§93)
+- B8.63 Lo cubierto y lo que falta (§93)
+- B8.64 Y las vacantes: 3 de máximo, 2 dentro (§93)
+- B8.65 Sin «ranking de mejores estudiantes» (§93)
+- B8.66 Aceptar la invitación no abre chat: la ruta está retirada (§57)
+- B8.67 El equipo existe igual: la colaboración no depende del chat
+- B8.68 Ana invita a una tercera persona
+- B8.69 Entra, y el equipo llega a su máximo de 3
+- B8.70 Con el equipo lleno, invitar a alguien más -> 409 (§46)
+
+### `scripts/e2e-batch-9.mjs` — 52 casos
+
+> BATCH 9 — Gamificación y resumen de trayectoria.
+
+- B9.1 Un perfil recién creado no tiene puntos
+- B9.2 Declarar intereses y habilidades NO da puntos (§66)
+- B9.3 El estudiante registra un proyecto
+- B9.4 Un proyecto recién registrado tampoco: es un proyecto vacío (§66)
+- B9.5 Y adjunta un certificado
+- B9.6 Adjuntar un certificado es una autodeclaración: no da puntos (§66)
+- B9.7 El docente confirma su participación
+- B9.8 Una participación confirmada sí da puntos (§66)
+- B9.9 Con su evento y su motivo legible
+- B9.10a V3 §57 Mientras es borrador, subirle evidencias no da puntos
+- B9.10b V3 §21 Con tecnología y evidencia, el proyecto se activa
+- B9.10 V4.1 §9.3 El estudiante no se da puntos por respaldar su propio proyecto
+- B9.11 V4.1 Solo los diez de la participación confirmada por un responsable
+- B9.12 Tres sincronizaciones más no cambian el total (§66)
+- B9.13 Ni el número de eventos
+- B9.14 No hay dos eventos que reconozcan el mismo hecho
+- B9.15 V4.1 Un segundo proyecto respaldado tampoco da puntos solo
+- B9.15b V3 §57 Aceptar un contacto ya no da puntos
+- B9.16 V5 §10 Una colaboración aceptada ya no da puntos (familia retirada)
+- B9.17 Y NO cambia la afinidad: nunca puntos → afinidad (§66)
+- B9.18 Los puntos no aparecen como señal en el desglose de afinidad (§66)
+- B9.19 La pantalla lo dice, no solo el código
+- B9.20 El catálogo de insignias está publicado
+- B9.21 V6 §10.3 La primera participación ya no se premia con insignia (no se ofrece ni se otorga)
+- B9.22 V6 La participación confirmada sigue sumando sus puntos
+- B9.23 V6 §10.3 Tampoco hay insignia por cinco participaciones
+- B9.24 V6 §10.3 Ninguna insignia del catálogo depende de asistir
+- B9.25 V6 §10.3 Al llegar a cinco participaciones tampoco se otorga insignia
+- B9.26 Con cinco eventos, uno por participación
+- B9.27 No existe forma de consultar los puntos de otra persona (§66)
+- B9.28 Ni tabla de posiciones en la respuesta propia
+- B9.29 Las secciones disponibles se consultan
+- B9.30 Las de §67, insignias y contacto (V2 §61.1) y el paso 1 de V3 §43.1
+- B9.31 Y la advertencia obligatoria viaja con ellas (§67)
+- B9.32 Un resumen con solo los datos básicos
+- B9.33 No incluye lo que no se pidió (§67)
+- B9.34 Los datos básicos siempre están: un resumen sin nombre no es de nadie
+- B9.35 Con todo marcado, los proyectos sin corroborar no se afirman: quedan fuera con su motivo (V3 §43.3)
+- B9.36 Y sus cinco actividades confirmadas
+- B9.37 Afinidad y respaldo, porque se marcaron las dos secciones (§67)
+- B9.38 Solo la metadata del certificado, nunca el archivo (§105)
+- B9.39 El estudiante descarga su resumen en PDF
+- B9.40 Con el tipo de contenido correcto
+- B9.41 Y como descarga, con nombre de archivo
+- B9.42 El archivo es un PDF de verdad
+- B9.43 Del PDF se puede extraer su texto
+- B9.44 Contiene el título del documento
+- B9.45 Y el nombre del estudiante
+- B9.46 La advertencia obligatoria va DENTRO del documento (§67)
+- B9.47 Un PDF de solo datos básicos no lleva los proyectos (§67)
+- B9.48 Pero la advertencia sí: no es opcional (§67)
+- B9.49 Un docente no tiene resumen de trayectoria que descargar
+
+### `scripts/e2e-objective-5.mjs` — 116 casos
+
+- P.1 Tres estudiantes registrados con perfil
+- P.2 Los perfiles quedan creados
+- P.3 Docente habilitado en 4o semestre
+- P.4 Docente habilitado solo en 2o semestre
+- P.5 Director de carrera disponible
+- 13.1 El estudiante crea un proyecto
+- 13.2 El proyecto queda a nombre del responsable
+- 13.3 La visibilidad se registra
+- 13.4 El estado se registra
+- 13.5 El area academica se registra
+- 13.6 Las tecnologias se registran
+- 13.7 Los enlaces de repositorio y demostracion se registran
+- 13.8 El proyecto aparece en el portafolio
+- 13.9 El portafolio lo marca como proyecto propio
+- 13.10 El detalle persiste tras releer
+- 13.11 El responsable edita su proyecto
+- 13.12 Las tecnologias editadas persisten
+- 13.13 El area editada persiste
+- 13.14 La visibilidad se puede cambiar
+- 13.15 Otro estudiante NO edita un proyecto ajeno -> 403
+- 13.16 Titulo demasiado corto -> 400
+- 13.17 Enlace invalido -> 400
+- 13.18 Visibilidad inexistente -> 400
+- 13.19 Las tecnologias duplicadas se depuran
+- 13.20 El docente NO registra proyectos -> 403
+- 13.21 El estudiante sube un archivo real
+- 13.22 Evidencia de archivo asociada al proyecto
+- 13.23 Evidencia de enlace asociada al proyecto
+- 13.24 Las evidencias quedan vinculadas al proyecto
+- 13.25 Un estudiante ajeno NO adjunta evidencia al proyecto -> 403
+- 14.1 El responsable NO se invita a si mismo -> 400
+- 14.2 Invitacion sin rol propuesto -> 400
+- 14.3 El responsable invita a otro estudiante
+- 14.4 La invitacion nace PENDIENTE
+- 14.5 El rol propuesto queda registrado
+- 14.6 Invitacion pendiente duplicada -> 409
+- 14.7 Invitar a un perfil inexistente -> 400
+- 14.8 Un estudiante ajeno NO invita a un proyecto que no es suyo -> 403
+- 14.9 Con la invitacion pendiente el proyecto NO tiene integrantes
+- 14.10 El proyecto NO aparece en el portafolio del invitado mientras esta pendiente
+- 14.11 El invitado ve su invitacion
+- 14.12 La invitacion muestra la informacion del proyecto
+- 14.13 La invitacion muestra el rol propuesto
+- 14.14 Otro estudiante NO acepta una invitacion ajena -> 403
+- 14.15 El invitado rechaza la invitacion
+- 14.16 Rechazar NO crea integrante
+- 14.17 El proyecto rechazado NO aparece en el portafolio de quien rechazo
+- 14.18 No se responde dos veces la misma invitacion -> 400
+- 14.19 El invitado acepta
+- 14.20 Se crea el integrante al aceptar
+- 14.21 El rol propuesto queda persistido en la pertenencia
+- 14.22 El proyecto aparece en el portafolio del nuevo integrante
+- 14.23 Se distingue como proyecto colaborativo, no propio
+- 14.24 El portafolio muestra su rol
+- 14.25 No se invita a quien ya es integrante -> 409
+- 14.26 El responsable ve sus invitaciones
+- 14.27 El responsable distingue aceptadas de rechazadas
+- 14.28 Un integrante NO gestiona las invitaciones del proyecto -> 403
+- 14.29 Un integrante NO cambia la visibilidad del proyecto -> 403
+- 15.1 El responsable ve sus proyectos propios
+- 15.2 El integrante ve el proyecto colaborativo
+- 15.3 Quien rechazo la invitacion NO lo ve en su portafolio
+- 15.4 El docente consulta el portafolio institucional
+- 15.5 El portafolio informa que el alcance esta restringido
+- 15.6 El alcance corresponde a sus semestres habilitados
+- 15.7 El proyecto visible aparece en su portafolio institucional
+- 15.8 Solo trae proyectos de estudiantes de sus semestres
+- 15.9 El docente abre el detalle del proyecto
+- 15.10 El detalle incluye las tecnologias
+- 15.11 El docente ve los integrantes
+- 15.12 Filtro por tecnologia
+- 15.13 Filtro por estado
+- 15.14 Busqueda por nombre del estudiante
+- 15.15 Una busqueda sin coincidencias devuelve lista vacia, no error
+- 15.16 Filtro con area invalida -> 400
+- 15.17 Un docente de otro semestre NO ve el proyecto en su listado
+- 15.18 Tampoco accede escribiendo el ID directamente -> 403
+- 15.19 Un proyecto privado NO aparece para el docente
+- 15.20 El docente NO abre un proyecto privado -> 403
+- 15.21 Un proyecto de visibilidad "perfil" NO entra al portafolio docente
+- 15.22 Y su detalle tampoco es accesible para el docente -> 403
+- 15.23 Un estudiante ajeno NO abre el proyecto -> 403
+- 15.24 El director de carrera NO consulta el detalle individual (ningun RF se lo concede) -> 403
+- 15.25 El perfil dinamico del integrante incluye el proyecto colaborativo
+- 15.26 El perfil de quien rechazo NO lo incluye
+- 15.27 La vista permitida del perfil oculta los proyectos privados
+- 15.28 Aceptar la invitacion NO atribuye experiencia todavia (§33)
+- 15.28b El integrante confirma su propia contribucion (§33)
+- 15.28c V3 §22 Un proyecto activo tiene repositorio público comprobado: ya no puede quedar FLAGGED por un repositorio inexistente
+- 15.28d Confirmada la contribucion, el proyecto es suyo, pero FLAGGED vale 0 (§51.3)
+- 15.28e Y su afinidad se consulta igual, con el motivo visible en el desglose
+- 15.29 Una invitacion rechazada NO influye en la afinidad
+- 16.1 Comentario vacio -> 400
+- 16.2 Comentario demasiado corto -> 400
+- 16.3 Comentario demasiado largo -> 400
+- 16.4 El docente registra retroalimentacion
+- 16.5 El comentario se guarda tal como se escribio
+- 16.6 La retroalimentacion persiste
+- 16.7 Queda asociada al docente que la escribio
+- 16.8 El estudiante responsable la ve
+- 16.9 El integrante aceptado tambien la ve
+- 16.10 El estudiante no puede editarla
+- 16.11 Un estudiante ajeno NO ve la retroalimentacion -> 403
+- 16.12 El estudiante NO registra retroalimentacion docente -> 403
+- 16.13 Un docente fuera de alcance NO comenta -> 403
+- 16.14 No se comenta un proyecto privado -> 403
+- 16.15 El director de carrera NO registra retroalimentacion -> 403
+- 16.16 El docente edita su propio comentario
+- 16.17 Queda registrada la fecha de edicion
+- 16.18 Otro docente NO edita retroalimentacion ajena -> 403
+- 16.19 Otro docente del mismo alcance tambien puede comentar
+- 16.20 El proyecto acumula la retroalimentacion de ambos docentes
+- 16.21 El estudiante sigue sin poder editar ninguna
+- 16.22 El portafolio informa cuanta retroalimentacion tiene cada proyecto
+- 16.23 Un proyecto sin comentarios informa cero, no undefined
+- 16.24 El integrante aceptado tambien lo ve anunciado en su portafolio
+
+### `scripts/e2e-objective-6.mjs` — 85 casos
+
+- P.1 Dos areas academicas creadas para el escenario
+- P.2 Habilidad asociada al area principal
+- P.3 Estudiante A registrado con perfil
+- P.4 Estudiante B registrado con perfil
+- P.5 Docente habilitado en 4o semestre
+- P.6 Docente habilitado solo en 2o semestre
+- P.7 Director de carrera disponible
+- 17.1 Un perfil recien creado no tiene trayectoria que medir
+- 17.2 Sin areas calculadas al inicio
+- 17.3 El estudiante declara dos intereses
+- 17.4 Intereses, tecnologías de interés y áreas de mejora no producen afinidad
+- 17.5 Pero se tuvieron en cuenta: el resumen cuenta las señales consideradas
+- 17.6 El estudiante registra un proyecto
+- 17.7 Un proyecto DECLARED vale 0, aunque tenga tecnologías confirmadas (§47.2)
+- 17.8 Adjunta una evidencia al proyecto
+- 17.9 V4 §35.1 Un borrador SUPPORTED no es trayectoria: no suma
+- 17.9b §28 V4.1 §12 Activo y CORROBORATED (tecnología corroborada + otra persona que confirma su contribución)
+- 17.9c V4 §35.3 CORROBORATED suma 18 de afinidad y 15 de respaldo en el área de su tecnología
+- 17.10 El estudiante registra una evidencia
+- 17.11 El estudiante adjunta un certificado externo
+- 17.12 Ni la evidencia suelta ni el certificado sin corroborar suman afinidad (V4 §35.1)
+- 17.13 Con trayectoria respaldada el estado pasa a calculado
+- 17.14 La participación confirmada vale 10 en el área de la actividad (§47.1)
+- 17.18 El estudiante puede recalcular su afinidad
+- 17.19 Recalcular sin cambios da el mismo resultado (idempotente)
+- 17.20 El ranking viene ordenado de mayor a menor puntaje
+- 17.21 El area mas fuerte ocupa el puesto 1, sin normalizar contra si misma (§47.4)
+- 17.21b Cada puntaje es round(min(100, suma)): escala directa (§47.4)
+- 17.22 El estudiante consulta el desglose de un area
+- 17.23 El desglose lista las señales consideradas, sumen o no
+- 17.24 INVARIANTE: la suma del desglose es exactamente el puntaje del area
+- 17.25 El desglose distingue las familias de señal
+- 17.25b El interés figura como «no contribuye» y dice por qué (V2 §45.1)
+- 17.26 Cada linea dice de donde viene, como se asocio y cuanto aporta
+- 17.27 Se distingue lo declarado por el estudiante
+- 17.28 El proyecto propio aparece identificado por su titulo
+- 17.29 Proyecto registrado sin area academica declarada
+- 17.30 V4 §35.1 Un borrador no aparece en la afinidad, ni siquiera deducido por etiquetas
+- 17.31 El invariante tambien se cumple en el area deducida
+- 17.32 Las ponderaciones del motor son consultables
+- 17.33 Las ponderaciones estan almacenadas y son consultables
+- 17.34 Cada ponderacion declara su etiqueta, justificacion y puntos
+- 17.35 Las ponderaciones cubren las fuentes de la afinidad V4 (§35.1)
+- 17.35b Y se publican los topes y los rendimientos decrecientes (§47, §49)
+- 17.36 El nivel sale de cortes absolutos, no del ranking interno
+- 17.37 El area mas fuerte de un perfil incipiente NO es «alta» por ser la primera
+- 17.38 No hay peso relativo al propio perfil (§47.4)
+- 17.39 Todos los niveles pertenecen a la escala definida
+- 17.40 Los puestos del ranking son consecutivos desde 1
+- 17.41 Un interés de máxima prioridad no da área ni nivel (V2 §45.1)
+- 17.41b Y el estado sigue siendo «sin trayectoria»
+- 17.42 El estudiante consulta el historial de sus calculos
+- 17.43 Cada recalculo deja una instantanea registrada
+- 17.44 El historial viene del calculo mas reciente al mas antiguo
+- 17.45 Cada instantanea registra con que version de reglas se calculo
+- 17.46 El conteo de areas coincide con el detalle guardado
+- 17.47 La ultima instantanea refleja el estado vigente
+- 17.48 La instantanea conserva el orden del ranking
+- 17.49 El historial respeta el limite solicitado
+- 17.50 El estado distingue explicitamente la falta de informacion
+- 17.51 No se inventan areas cuando no hay datos
+- 17.52 El sistema informa que hacer, no solo que no hay datos
+- 17.53 El total es cero, no nulo
+- 17.54 Recalcular un perfil vacio no falla: devuelve vacio
+- 17.55 El desglose de un area inexistente responde 404
+- 17.56 Un identificador mal formado se rechaza con 400
+- 17.57 Un area sin puntaje devuelve cero y desglose vacio
+- 17.58 El docente de su semestre consulta el resumen
+- 17.59 El docente de su semestre consulta el desglose
+- 17.60 El desglose que ve el docente cumple el mismo invariante
+- 17.61 Fuera de alcance: lista de afinidades -> 403
+- 17.62 Fuera de alcance: resumen -> 403
+- 17.63 Fuera de alcance: desglose -> 403 (no es una puerta trasera)
+- 17.64 Fuera de alcance: recalculo ajeno -> 403
+- 17.65 Un estudiante no usa la ruta institucional -> 403
+- 17.66 El estudiante no accede al mapa agregado -> 403
+- 17.67 El docente no accede al mapa agregado -> 403
+- 17.68 El director consulta el mapa agregado
+- 17.69 El mapa agrega estudiantes y niveles por area
+- 17.70 Un docente no tiene afinidad propia que consultar -> 403
+- 17.71 El resumen no expone nota, calificacion ni aprobacion
+- 17.72 El desglose tampoco expone campos de evaluacion
+- 17.73 Las ponderaciones son puntajes acotados, no escalas de nota
+- 17.74 No existe forma de fijar una afinidad a mano: siempre es calculada
+- 17.75 Las ponderaciones son configuracion del sistema, no un catalogo editable
+
+### `scripts/e2e-objective-7.mjs` — 89 casos
+
+- P.1 Tres areas academicas creadas para el escenario
+- P.2 El catalogo tiene taller, curso externo, recurso de apoyo y convocatoria
+- P.3 Director, sociedad cientifica y docente disponibles
+- P.4 Seis estudiantes registrados con perfil
+- P.4b El curso y el recurso se incorporan al catálogo controlado (§61)
+- P.5 Seis actividades creadas, con sus casos limite
+- P.5b Y dos entradas del catálogo (§61)
+- P.6 La actividad de un solo cupo queda llena
+- P.7 S1 declara preferencia, mejora, proyecto e interes
+- P.8 S5 desactiva aparecer en sugerencias de companeros
+- 18.1 El estudiante consulta sus recomendaciones
+- 18.2 Resultado: hay recomendaciones disponibles
+- 18.3 El total coincide con lo agrupado
+- 18.4 Ninguna recomendacion sin motivo
+- 18.5 INVARIANTE: el puntaje es exactamente la suma de sus motivos
+- 18.6 Cada grupo viene ordenado de mayor a menor relevancia
+- 18.7 Cada grupo tiene nombre y solo elementos de su tipo
+- 18.8 Cada tipo respeta su limite de elementos
+- 18.9 Recomienda la actividad del area de preferencia
+- 18.10 Recomienda el curso externo, con su enlace
+- 18.11 Recomienda el recurso de apoyo, con su enlace
+- 18.12 Recomienda la convocatoria como oportunidad
+- 18.13 Propone el area de mejora como area de fortalecimiento
+- 18.14 Sugiere un posible companero de equipo
+- 18.15 V3 §34 Un área de interés con prioridad 5 aporta 24 de los 40 puntos de interés
+- 18.15b El puntaje de una recomendación vive entre 0 y 100 (§60)
+- 18.15c INVARIANTE: los motivos suman exactamente el puntaje
+- 18.16 V3 §34 La afinidad no es un factor del ranking: no aparece como motivo
+- 18.17 Un interes en texto libre coincide con el titulo de la actividad
+- 18.18 El area de fortalecimiento explica que la declaro y que aun no tiene trayectoria
+- 18.19 El companero se sugiere por trayectoria compartida o complementaria
+- 18.20 Cada recomendacion trae el nombre de su tipo en español
+- 18.21 No recomienda una actividad cuya fecha ya paso
+- 18.22 No recomienda una actividad sin cupo confirmable
+- 18.23 No recomienda una actividad en borrador
+- 18.24 No recomienda algo de un area sin relacion con el perfil
+- 18.25 El estudiante no se sugiere a si mismo
+- 18.26 No sugiere a quien desactivo aparecer en sugerencias
+- 18.27 Ninguna tarjeta de companero incluye correo
+- 18.28 Los motivos de un companero solo nombran areas y habilidades (§62)
+- 18.29 El estudiante se inscribe en la actividad recomendada
+- 18.30 Ya inscrito, deja de recomendarse
+- 18.31 El estudiante abre el detalle del elemento (Tabla 2.27, paso 7)
+- 18.32 Abrir el detalle la marca como vista (markAsViewed)
+- 18.33 El detalle repite los motivos
+- 18.34 La guarda, con la fecha de la decision
+- 18.35 Descarta otra
+- 18.36 La descartada NO vuelve a proponerse
+- 18.37 La guardada sigue guardada
+- 18.38 Los conteos reflejan las decisiones
+- 18.39 El historial de guardadas la incluye
+- 18.40 El historial de descartadas la incluye
+- 18.41 Puede deshacer el descarte
+- 18.42 Restaurada, vuelve a la lista
+- 18.43 La recomendacion que dejo de aplicar se conserva, marcada como no vigente
+- 18.44 Su detalle avisa que el elemento ya no esta disponible
+- 18.45 No se puede devolver a "nueva" -> 400
+- 18.46 Un estado inexistente -> 400
+- 18.47 Fijar el puntaje a mano -> 400
+- 18.48 El historial solo admite guardadas o descartadas -> 400
+- 18.49 Identificador mal formado -> 400
+- 18.50 Recomendacion inexistente -> 404
+- 18.51 La recomendacion de otro estudiante -> 404, sin revelar que existe
+- 18.52 Tampoco puede decidir sobre ella -> 404
+- 18.53 Un docente no tiene recomendaciones -> 403
+- 18.54 El director tampoco -> 403
+- 18.55 Sin sesion -> 401
+- 18.56 Las reglas se consultan de solo lectura
+- 18.57 V6 §9.2 El reparto publicado son los cuatro componentes declarados (40/30/15/10), sin clics
+- 18.57b V3 §34 / V6 §9.1 Se publican los filtros duros, qué no cambia el orden y las prioridades de compañeros
+- 18.58 Tambien los limites y el puntaje minimo
+- 18.59 Un perfil sin informacion no recibe recomendaciones
+- 18.60 Sin grupos ni elementos
+- 18.61 El mensaje es el que define la Tabla 2.27
+- 18.62 Un perfil con informacion pero sin coincidencias recibe otro resultado
+- 18.63 Con su propio mensaje, distinto del anterior
+- 18.64 Los dos flujos alternativos no se confunden entre si
+- 18.65 El estudiante busca companeros (antes respondia 403)
+- 18.66 Encuentra al companero buscado por su apellido
+- 18.67 Tarjeta minima: solo identificador, nombre y semestre
+- 18.68 Sin correos en la respuesta
+- 18.69 Un solo caracter -> 400
+- 18.70 Sin termino de busqueda -> 400
+- 18.71 Los comodines no listan a todos los estudiantes
+- 18.72 No se incluye a si mismo
+- 18.73 Un docente usa su propio directorio, no este -> 403
+- 18.74 Invitar al companero encontrado funciona de punta a punta
+- 18.75 El estudiante puede volver a activarla
+- 18.76 Reactivada, vuelve a aparecer como posible companera
+
+### `scripts/e2e-objectives-40.mjs` — 249 casos
+
+- 1.1 El registro publico ya no existe -> 404
+- 1.2 El administrador provisiona una cuenta -> 201
+- 1.3 La cuenta nace en PENDING_ACTIVATION
+- 1.4 La respuesta no expone el hash de contrasena
+- 1.5 Una cuenta provisionada no puede iniciar sesion -> 401
+- 1.6 Correo duplicado -> 409
+- 1.7 Correo no institucional -> 400
+- 1.8 Solo el administrador provisiona cuentas -> 401/403
+- 1.9 El alta NO le entrega el código de activación al administrador
+- 1.9b La invitación llega al correo institucional del titular
+- 1.10 Token de activacion invalido -> 400
+- 1.11 Contrasena que incumple la politica -> 400
+- 1.12 Activacion valida -> 200
+- 1.13 El token de activacion sirve una sola vez -> 400
+- 1.14 Pedir activacion de un correo inexistente responde igual (no enumera cuentas)
+- 2.1 Login de estudiante devuelve token
+- 2.2 /auth/me identifica al usuario y su rol
+- 2.3 Sin token -> 401
+- 2.4 Credenciales incorrectas -> 401
+- 2.5 Estudiante NO accede a /users -> 403
+- 2.6 Estudiante NO accede a reportes de direccion -> 403
+- 2.7 Token con rol manipulado -> 401 (firma invalida)
+- 3.1 Admin crea Docente
+- 3.2 Admin crea Director de carrera
+- 3.3 Admin crea Sociedad cientifica
+- 3.4 No se puede crear otro ADMIN por este endpoint -> 400
+- 3.5 El administrador tambien provisiona estudiantes (§9.2)
+- 3.6 Busqueda de usuarios por apellido
+- 3.7 Busqueda de usuarios por correo
+- 3.8 Admin edita datos del usuario
+- 3.9 Admin configura semestres habilitados del docente
+- 3.10 Los semestres habilitados persisten
+- 3.11 Semestre fuera de rango -> 400
+- 3.12 Solo el rol docente admite semestres -> 400
+- 3.13 El listado muestra los semestres habilitados del docente
+- 3.14 El docente puede iniciar sesion mientras esta activo
+- 3.15 Admin suspende la cuenta
+- 3.16 Usuario desactivado NO puede iniciar sesion -> 401
+- 3.17 Usuario desactivado pierde acceso aun con su token vigente -> 401
+- 3.18 Admin reactiva la cuenta
+- 3.19 Tras reactivar, el acceso vuelve a funcionar iniciando sesion de nuevo
+- 4.1 Admin crea area academica
+- 4.2 Admin edita area academica
+- 4.3 Admin da de baja un area
+- 4.4 Un area de baja deja de ofrecerse a los demas roles
+- 4.5 El administrador si ve las areas de baja
+- 4.6 Admin crea habilidad
+- 4.7 Admin da de baja una habilidad
+- 4.8 Admin define criterio de gamificacion (persistente)
+- 4.9 El criterio queda almacenado y listable
+- 4.10 El estudiante NO administra criterios -> 403
+- 2.1 El estudiante crea su perfil
+- 2.2 El administrador fija el semestre (§17.1)
+- 2.2b El semestre queda registrado
+- 2.3 Perfil duplicado -> 409
+- 2.4 Semestre fuera de rango (1-8) -> 400
+- 2.4b El estudiante NO puede cambiar su propio semestre (§17.1) -> 400
+- 2.5 Registra areas de interes con prioridad
+- 2.6 Prioridad fuera de rango -> 400
+- 2.7 Area inexistente -> 400
+- 2.8 Registra tecnologías de interés (V2 §21)
+- 2.9 Tipo de interés no válido -> 400
+- 2.10 El estudiante consulta su perfil
+- 2.11 El estudiante edita su perfil
+- 2.12 Los cambios persisten tras releer
+- 2.13 Las areas donde desea mejorar persisten
+- 2.14 La completitud llega a 100% con los cinco elementos
+- 2.15 El perfil deja de estar incompleto
+- 2.16 El estudiante consulta su resumen dinamico
+- 2.17 El resumen integra las areas de interes
+- 2.18 El resumen integra las tecnologías de interés (V2 §21)
+- 2.19 El resumen integra las areas de mejora
+- 2.20 El resumen incluye la seccion de proyectos
+- 2.21 El resumen incluye la seccion de actividades
+- 2.22 El resumen incluye certificados externos
+- 2.23 El resumen incluye constancias internas
+- 2.24 El resumen incluye areas de afinidad
+- 2.25 Las secciones sin datos llegan vacias (sin informacion inventada)
+- 2.26 Lo declarado no produce afinidad: sin trayectoria respaldada no hay áreas (V2 §45.1)
+- 2.27 El resumen no expone credenciales
+- 2.28 El docente consulta el directorio de estudiantes
+- 2.29 El directorio informa que el alcance esta restringido
+- 2.30 El alcance corresponde a los semestres habilitados
+- 2.31 El directorio solo trae estudiantes de los semestres habilitados
+- 2.32 El estudiante del 5o semestre si aparece para el docente
+- 2.33 El estudiante del 7o semestre NO aparece para el docente
+- 2.34 El docente abre el perfil permitido dentro de su alcance
+- 2.35 La vista permitida NO incluye constancias internas
+- 2.36 La vista permitida NO expone el correo
+- 2.37 El docente NO abre un perfil fuera de sus semestres -> 403
+- 2.38 Tampoco accede a la afinidad de ese estudiante -> 403
+- 2.39 El director ve la cohorte completa (sin restriccion)
+- 2.40 El director si accede a cualquier perfil
+- 2.41 Un estudiante NO consulta el perfil de otro -> 403
+- 2.42 Un docente sin semestres habilitados no ve ningun estudiante
+- 2.43 Y tampoco puede abrir un perfil -> 403
+- 3.1 El director crea una actividad academica
+- 3.2 La actividad nace como borrador
+- 3.3 La sociedad cientifica NO publica actividades academicas -> 403
+- 3.4 La sociedad cientifica crea una extracurricular
+- 3.5 El director NO publica actividades extracurriculares -> 403
+- 3.6 El docente SI publica actividades academicas en su alcance (§22)
+- 3.6b El docente NO dirige una actividad a semestres fuera de su alcance -> 403
+- 3.6c El docente NO publica extracurriculares: son de la sociedad -> 403
+- 3.7 El estudiante NO publica actividades -> 403
+- 3.8 El director edita su actividad
+- 3.9 El estudiante NO ve la actividad en borrador
+- 3.10 No se puede inscribir en un borrador
+- 3.11 El director publica la actividad
+- 3.12 El panel del responsable lista sus actividades
+- 3.13 V3.2 §26 El panel del director incluye la extracurricular aprobada, para seguimiento
+- 3.14 La sociedad NO edita una actividad academica -> 403
+- 3.15 El estudiante ve la actividad publicada
+- 3.16 Filtro por tipo de actividad
+- 3.17 Filtro por categoria (del catalogo administrable)
+- 3.18 Filtro por area academica
+- 3.19 El estudiante abre el detalle de la actividad
+- 3.20 El detalle indica que aun no esta inscrito
+- 3.21 El detalle indica que admite inscripcion
+- 3.22 El detalle informa los cupos disponibles
+- 3.23 El estudiante marca interes
+- 3.24 Interes duplicado -> 400
+- 3.25 El estudiante se inscribe (solicitud pendiente)
+- 3.26 Inscripcion duplicada -> 400
+- 3.27 El detalle refleja el estado de inscripcion del estudiante
+- 3.28 "Mis actividades" lista la inscripcion
+- 3.29 Actividad cerrada -> 400 al inscribirse
+- 3.30 El mensaje explica que las inscripciones estan cerradas
+- 3.31 Actividad con fecha pasada -> 400
+- 3.32 Actividad cancelada -> 400
+- 3.33 Actividad inexistente -> 404
+- 4.1 El responsable consulta los participantes
+- 4.2 El estudiante inscrito aparece en la lista
+- 4.3 La lista trae el nombre del estudiante, no solo su identificador
+- 4.4 El docente NO consulta participantes -> 403
+- 4.5 El estudiante NO consulta participantes -> 403
+- 4.6 El docente NO registra participacion -> 403
+- 4.7 La sociedad NO registra participacion en una actividad academica -> 403
+- 4.8 El estudiante NO confirma su propia participacion -> 403
+- 4.9 El director registra la participacion como CONFIRMADA
+- 4.10 No se registra participacion de quien no se inscribio -> 404
+- 4.11 El perfil dinamico refleja la participacion confirmada
+- 4.12 La afinidad se recalculo con la participacion confirmada
+- 4.13 Se confirma un segundo participante (cupo 2)
+- 4.14 Con el cupo lleno no se admite a otro, y sin admisión no hay asistencia -> 409
+- 4.15 Se registra una ausencia
+- 4.16 El estudiante sube un archivo real (PDF)
+- 4.17 La subida devuelve un identificador, no una URL reenviable (§27)
+- 4.18 Se detecta el tipo por la firma real del archivo
+- 4.19 Se conserva el tamano del archivo
+- 4.20 La subida calcula la huella SHA-256 del contenido (§28)
+- 4.22 La evidencia con archivo queda registrada
+- 4.22b La evidencia publica la ruta de descarga del archivo
+- 4.22c Conocer la URL NO permite descargar sin sesion -> 401
+- 4.23 Su titular si lo descarga, y el contenido coincide
+- 4.24 Otro estudiante NO descarga el archivo ajeno
+- 4.23 Formato no permitido -> 400
+- 4.23b Un archivo que miente sobre su tipo se rechaza por su firma (§27.3) -> 400
+- 4.24 Archivo mayor al maximo (10 MB, §27.3) -> rechazado
+- 4.25 Subida sin sesion -> 401
+- 4.26 V3 §13.1 Una actividad no pide evidencia de asistencia al estudiante -> 400
+- 4.27 Los metadatos del archivo los resuelve el servidor, no el cliente (§27.2)
+- 4.28 Evidencia de enlace asociada a un area
+- 4.29 Evidencia de tipo archivo sin storedFileId -> 400
+- 4.30 Evidencia de tipo enlace sin externalUrl -> 400
+- 4.31 No se adjunta evidencia de una actividad ajena -> 400
+- 4.32 El estudiante lista sus evidencias
+- 4.33 No se elimina la evidencia de otro estudiante -> 403
+- 4.34 El estudiante registra un certificado externo con archivo
+- 4.35 El archivo del certificado queda vinculado
+- 4.36 El certificado guarda su area academica
+- 4.37 Fecha de emision futura -> 400
+- 4.38 El estudiante edita su certificado
+- 4.39 El estudiante lista sus certificados
+- 4.40 Otro rol NO registra certificados del estudiante -> 403
+- 4.41 El director consulta los participantes elegibles
+- 4.42 V5 §1.2 Confirmar la asistencia ya no emite una constancia
+- 4.43 La sociedad cientifica NO emite constancias -> 403
+- 4.44 El docente NO emite constancias -> 403
+- 4.45 El estudiante NO emite constancias -> 403
+- 4.46 Sin participacion confirmada NO se emite constancia -> 400
+- 4.47 Sin registro en la actividad -> 400
+- 4.48 V5 §7.2 Tampoco Dirección emite una constancia desde Afinia
+- 4.49 No se creó ninguna constancia para esa participación
+- 4.50 Pedirla otra vez tampoco la emite
+- 4.51 El listado de asistentes sigue sin constancia para el estudiante
+- 4.52 El estudiante consulta sus documentos registrados
+- 4.53 El perfil dinamico incluye la sección de documentos registrados
+- 4.54 El perfil dinamico muestra el certificado externo
+- 4.55 El perfil dinamico muestra las evidencias
+- 4.56 El perfil dinamico muestra la participacion confirmada
+- 4.57 Las areas de afinidad integran toda la trayectoria
+- 4.58 La vista permitida sigue sin exponer las constancias internas
+- 5.1 El catálogo de categorías es consultable
+- 5.2 La migración conservó las 14 categorías originales
+- 5.3 Las categorías conservan su código y su tipo aplicable
+- 5.4 El administrador crea una categoría
+- 5.5 Código de categoría duplicado -> 409
+- 5.6 Nombre de categoría duplicado -> 409
+- 5.7 Código con formato inválido -> 400
+- 5.8 El administrador edita la categoría
+- 5.9 El estudiante NO administra categorías -> 403
+- 5.10 Se publica una actividad con la categoría nueva
+- 5.11 La actividad devuelve la categoría del catálogo, no un enum
+- 5.12 Categoría que no aplica al tipo de actividad -> 400
+- 5.13 Categoría inexistente -> 400
+- 5.14 El administrador da de baja la categoría
+- 5.15 El sistema informa cuántas actividades la usan
+- 5.16 La actividad existente conserva su categoría dada de baja
+- 5.17 No se publica una actividad nueva con categoría dada de baja -> 400
+- 5.18 La categoría dada de baja deja de ofrecerse a los demás roles
+- 5.19 El estudiante consulta sus intereses
+- 5.20 El estudiante agrega un interés en texto libre
+- 5.21 El interés se guarda tal como se escribió
+- 5.22 Un segundo interés, sin descripción, también se acepta
+- 5.23 Interés duplicado (sin distinguir mayúsculas) -> 409
+- 5.24 Interés vacío -> 400
+- 5.25 Interés demasiado largo -> 400
+- 5.26 El estudiante edita su interés
+- 5.27 No se edita el interés de otro estudiante
+- 5.28 El listado devuelve los dos intereses vigentes
+- 5.29 Las áreas de preferencia se registran aparte
+- 5.30 El perfil dinámico muestra los intereses en texto libre
+- 5.31 El perfil dinámico muestra las áreas de preferencia por separado
+- 5.32 Son dos estructuras distintas: texto libre frente a área con prioridad
+- 5.33 El estudiante elimina un interés
+- 5.34 El interés eliminado desaparece del listado
+- 5.35 Actividad virtual de referencia creada
+- 5.36 Actividad presencial de referencia creada
+- 5.37 Filtro por modalidad
+- 5.38 El filtro de modalidad devuelve la actividad esperada
+- 5.39 Filtro por fecha desde
+- 5.40 El filtro desde excluye lo anterior al rango
+- 5.41 Filtro por fecha hasta
+- 5.42 Rango de un solo día incluye la actividad de ese día
+- 5.43 Filtros combinados (categoría + área + modalidad + fecha)
+- 5.44 Rango de fechas invertido -> 400
+- 5.45 Fecha con formato inválido -> 400
+- 5.46 Modalidad inexistente -> 400
+- 5.47 Una combinación sin coincidencias devuelve lista vacía, no error
+- 5.48 Al limpiar los filtros vuelve la oferta completa
+- 5.49 Actividad en borrador -> no autorizada -> 400
+- 5.50 Actividad cancelada -> no autorizada -> 400
+- 5.51 Un borrador no tiene asistencia registrada (lista vacía)
+- 5.52 La sociedad confirma la participación en su actividad
+- 5.53 V5 El director tampoco emite una constancia sobre una extracurricular
+- 5.54 Pedirla otra vez tampoco la emite
+- 5.55 V2 §30 V5: la sociedad, aun siendo responsable, tampoco la emite
+- 5.56 El perfil dinámico no muestra constancias que Afinia no emitió
+
+### `scripts/e2e-qa.mjs` — 68 casos
+
+> Correcciones de QA («corregir.docx»).
+
+- QA.1 El administrador da de alta al estudiante con su semestre
+- QA.2 La respuesta del alta no trae token, enlace ni código
+- QA.3 Solo trae el estado de la invitación
+- QA.4 El listado muestra el semestre asignado en el alta
+- QA.5 Ni el listado expone el código
+- QA.6 El correo trae enlace y código de 6 dígitos
+- QA.7 El enlace abre la pantalla de activación con el token puesto
+- QA.8 El enlace se comprueba antes de pedir la contraseña
+- QA.9 Y el correo se muestra enmascarado
+- QA.10 La invitación dura 48 horas (V2 §15.3)
+- QA.11 Un código equivocado se rechaza
+- QA.11b Con 9 intentos fallidos el enlace sigue vivo
+- QA.12 Tras 10 intentos fallidos, ni el código correcto sirve
+- QA.13 Pedir otro correo responde igual exista o no la cuenta
+- QA.14 E indica cuánto esperar antes de volver a pedirlo
+- QA.15 El administrador tampoco puede reenviar en ráfaga -> 429
+- QA.16 Solo se aceptan correos institucionales
+- QA.17 Se activa con correo + código, sin el enlace
+- QA.18 Después, el enlace dice que ya se usó
+- QA.19 Y ya puede iniciar sesión
+- QA.20 La solicitud se acepta
+- QA.21 El correo de recuperación llega con enlace y código
+- QA.22 La contraseña se cambia con el código
+- QA.23 Y se entra con la nueva
+- QA.24 Estudiante sin semestre: error en el campo «semestre»
+- QA.24b Ni sin código universitario (V2 §12): error en ese campo
+- QA.24c El código universitario es único
+- QA.25 Varios errores a la vez: uno por campo
+- QA.26 Área: nombre con números o símbolos -> error en «nombre»
+- QA.27 Área: etiquetas obligatorias
+- QA.28 Área: la descripción es opcional
+- QA.29 Área: recibe un código automático si no se da
+- QA.30 Área: código repetido -> error en «código»
+- QA.31 Habilidad: el área es obligatoria
+- QA.32 Habilidad con área: se crea con código
+- QA.33 Categoría: nombre y código inválidos, cada uno en su campo
+- QA.34 Criterio: puntos con letras -> error en «puntos»
+- QA.35 Una cuenta nueva empieza con la bienvenida pendiente
+- QA.36 El semestre ya viene del alta: el perfil no queda incompleto por eso
+- QA.37 No se puede dar por terminada sin perfil ni intereses
+- QA.38 Paso 1: crea su perfil (reclama el que dejó el alta)
+- QA.39 El paso queda guardado para retomarlo
+- QA.40 Sin confirmar datos, disponibilidad y privacidad todavía no termina (V2 §20.2)
+- QA.41 Un interés se puede quitar (reemplazo completo)
+- QA.42 Con lo obligatorio de la V2, la bienvenida termina
+- QA.43 Y queda marcada como completada
+- QA.44 El cuestionario carga (ya no aparece «0 preguntas»)
+- QA.45 Con áreas declaradas aparecen preguntas propias de esas áreas
+- QA.45b Y dice en qué áreas se basa
+- QA.46 No hace falta responderlo entero
+- QA.47 Respuestas parciales (el mínimo) se aceptan
+- QA.48 Por debajo del mínimo se pide responder algo más
+- QA.49 Se puede volver a hacer cuando quiera
+- QA.50 Cada hecho tiene su criterio general activo
+- QA.51 Un segundo criterio general del mismo hecho se rechaza: o se edita, o se limita a un área
+- QA.52 No se puede premiar algo que §66 excluye (autodeclarado)
+- QA.53 Un extra limitado a un área sí se permite
+- QA.54 V4.1 El docente ya no crea retos con sus puntos (410)
+- QA.55 V4.1 Ni premia a mano a un estudiante (410)
+- QA.56 Una propuesta sobre un estudiante fuera de su alcance no prospera
+- QA.59 Ve los puntos de su alcance y de nadie más
+- QA.60 El estudiante ve su saldo
+- QA.61 Y sus puntos de la semana, el mes y el año
+- QA.62 V4.1 Ya no se ofrecen recompensas (410)
+- QA.64 V4.1 Ni se canjean puntos (410)
+- QA.66 El saldo no cambia
+- QA.67 Un estudiante no resuelve canjes históricos
+- QA.70 La pantalla aclara que los puntos no cambian la afinidad
+
+### `scripts/e2e-v2.mjs` — 163 casos
+
+> Especificación Maestra Final V2 — verificación contra la API en marcha.
+
+- V2.2.1 §12 Alta manual sin código universitario -> 400 en ese campo
+- V2.2.2 §19 La invitación informa el estado del intento (QUEUED/SENT_TO_SMTP/FAILED)
+- V2.2.3 §12 El código universitario no se puede dejar vacío al editar
+- V2.2.3b §12 Toda cuenta lleva código: un docente sin código -> 400 en ese campo
+- V2.2.3c §12 El prefijo depende del rol: un docente con EST- -> 400 y pide DOC-
+- V2.2.3d §12 Formato PREFIJO-XXXXXXX: «DOC-12» -> 400
+- V2.2.3e §12 Se guarda en mayúsculas y el docente no lleva semestre
+- V2.2.3f La Sociedad científica indica su semestre al crearse -> 400 sin él
+- V2.2.3g La Sociedad científica se crea con su semestre y un código EST-
+- V2.2.3h El código es único entre todas las cuentas, no solo entre estudiantes -> 409
+- V2.2.3i El listado muestra el código y el semestre de cada cuenta
+- V2.2.4 §18 Login web devuelve el access token
+- V2.2.5 §18 En la web el refresh token NO viaja en el cuerpo
+- V2.2.6 §18 Va en una cookie HttpOnly, SameSite, limitada a /api/auth
+- V2.2.7 §18 Con la cookie se renueva y la cookie rota
+- V2.2.8 §18 F5 en medio de la renovación: la cookie anterior sirve y rota
+- V2.2.8b §18 Tras renovar con la cookie nueva, la anterior ya no sirve (rotación)
+- V2.2.9 §18 Logout revoca la sesión y borra la cookie
+- V2.2.10 §18 Tras logout la cookie no renueva
+- V2.2.11 §18 Sin la cabecera (móvil) el refresh token va en el cuerpo
+- V2.2.12 §18 Renovar sin token ni cookie -> 401
+- V2.2.13 §17 La contraseña no puede contener el código universitario
+- V2.2.14 §17 Ni el correo institucional
+- V2.2.15 §17 Más de 128 caracteres -> 400
+- V2.3.1 §20.2 Una cuenta nueva tiene pendientes los 4 obligatorios
+- V2.3.2 §20.2 La bienvenida muestra semestre y código para confirmarlos
+- V2.3.3 §20.2 No se puede terminar sin lo obligatorio, y dice qué falta
+- V2.3.4 §20.1 El paso «habilidades» ya no existe
+- V2.3.5 §20.2 Paso 1: confirma sus datos institucionales
+- V2.3.6 §22 El nivel autodeclarado se retiró -> 410
+- V2.3.7 §21 Solo «me interesa» o «quiero mejorar»
+- V2.3.8 §21 Tecnologías de interés y de mejora, sin duplicados
+- V2.3.9 §21 Declarar tecnologías no cambia la afinidad
+- V2.3.10 §21 El resumen trae las tecnologías de interés
+- V2.3.11 §22 «skills» son las respaldadas, sin nivel autodeclarado
+- V2.3.12 §20.2 Elegir «prefiero no decirlo» cuenta como decisión de disponibilidad
+- V2.3.13 §20.2 Paso 4: privacidad básica revisada
+- V2.3.14 §20 Con lo obligatorio, la bienvenida termina (cuestionario opcional)
+- V2.3.15 §20.2 Basta un interés por tecnología (sin áreas)
+- V2.3.16 §6.1 El estudiante no puede cambiar su semestre
+- V2.10.1 V3 §34 Interés explícito de prioridad 1: 40 puntos
+- V2.10.2 V3 §34 Área de mejora: 30 puntos
+- V2.10.3 §53 Tecnología de interés que la actividad trabaja: suma interés, con su motivo
+- V2.10.4 §53 Tecnología a mejorar: suma en «mejora»
+- V2.10.5 §54 Filtro duro: una actividad de otro semestre no se recomienda
+- V2.10.6 §54 Sin refuerzos fuera de la regla
+- V2.10.7 §53 Los motivos suman exactamente el puntaje, siempre ≤ 100
+- V2.10.8 V3 §34 El área confirmada desde la orientación aporta 10
+- V2.10.8 §54 El cuestionario debía sugerir al menos un área
+- V2.10.9 V3 §34 / V6 §9.2 Las reglas publicadas: 40/30/15/10 (sin el 5 % de clics)
+- V2.4.1 V3.2 §10.5 «React Native» coincide con la habilidad del catálogo: Desarrollo Móvil
+- V2.4.2 V3.2 §10.6 Guardar en Web algo relacionado con una habilidad de Móvil pide confirmar
+- V2.4.3 V3.2 §10.6 Sin reglas duras: con un motivo, el administrador decide
+- V2.4.4 §23.3 Para una tecnología nueva, se sugiere el área por su etiqueta (palabra completa)
+- V2.4.5 §23.3 Guardarla en otra área pide confirmar con motivo, y dice cuál se sugería
+- V2.4.6 §23.3 Con motivo, el administrador decide
+- V2.4.7 §23.3 Y la decisión queda auditada con su motivo
+- V2.4.8 §23.2 La habilidad guarda sus alias
+- V2.4.9 §23.2 Un alias no puede ser el nombre de otra habilidad
+- V2.4.10 §23.4 Nombres técnicos reales (C++, C#, .NET, Node.js, CI/CD) se aceptan
+- V2.4.11 §23.1 El nombre de un área es único sin importar mayúsculas ni espacios
+- V2.4.12 §23.2 Una habilidad sin área no existe
+- V2.5.1 §28 El docente no elige semestres fuera de su alcance
+- V2.5.2 §27.3 El docente no publica sin aprobación
+- V2.5.3 §27.3 Nace en borrador, pendiente de enviar a revisión
+- V2.5.4 §31.2 V4.1 Lleva su regla de puntos, con los puntos del criterio elegido
+- V2.5.5 §27.6 Sin aprobación no se abre
+- V2.5.6 §27.3 Se envía a Dirección
+- V2.5.7 §27 En revisión no cambia su contenido
+- V2.5.8 §27 Dirección la ve entre las pendientes
+- V2.5.9 §27.3 El docente no aprueba su propia actividad
+- V2.5.10 §6.5 La administración no aprueba actividades
+- V2.5.11 §27.3 Observar exige decir qué cambiar
+- V2.5.12 §27.3 OBSERVED conserva la observación
+- V2.5.13 §27.3 Observada se puede editar
+- V2.5.14 §27.3 Y reenviar
+- V2.5.15 §27.3 Dirección aprueba
+- V2.5.16 §27.6 Aprobada, el docente la publica
+- V2.5.17 §88.12 La aprobación tiene historia completa
+- V2.5.18 §27 Publicada, su contenido no cambia sin Dirección
+- V2.5.19 §69 La aprobación queda auditada
+- V2.5.20 §27.3 REJECTED no se publica ni se reutiliza
+- V2.5.21 §27.4 La Sociedad no crea académicas
+- V2.5.22 §27.4 Sus extracurriculares pasan por Dirección
+- V2.5.23 §27.5 Dirección publica sin segunda autoridad
+- V2.5.24 §6.5 La administración no confirma participación
+- V2.5.25 §29 El responsable confirma
+- V2.5.26 §31.2 V4.1 La participación da los puntos del criterio que eligió la actividad, aprobado por Dirección
+- V2.5.27 §30 V5 El responsable ya no emite una constancia desde Afinia
+- V2.5.28 §6.5 La administración no otorga constancias
+- V2.5.29 §30 Sin constancias habilitadas en la actividad, no se emiten
+- V2.5.30 §31.2 Puntos en rango y solo hechos permitidos
+- V2.5.31 §80 Ninguna respuesta de actividades expone el hash de contraseña
+- V2.8.1 §84 Con AI_PROVIDER=none el sistema arranca y declara la IA apagada
+- V2.8.2 §84 Pedir ayuda sin proveedor responde «no disponible», sin error ni registro
+- V2.8.3 §43.2 Cada tarea tiene sus roles; la moderación no se pide desde fuera
+- V2.8.4 §43.2 Una tarea fuera de la lista se rechaza
+- V2.8.5 §23.3 Lo que una regla resuelve no necesita IA, ni siquiera apagada
+- V2.8.6 §43 Sin inconsistencias registradas, la explicación la da la regla
+- V2.8.7 §43 La IA no abre puertas: el proyecto ajeno sigue cerrado
+- V2.8.8 §43.3 No se acepta una sugerencia inexistente o ajena
+- V2.8.9 §43.3 El registro de ejecuciones es de soporte (solo Administración)
+- V2.8.10 §43.4 El registro de soporte muestra metadatos, no contenido
+- V2.8.11 §44 Reglas: términos prohibidos (también con números o letras sueltas), contacto, longitud, caracteres, repeticiones
+- V2.8.12 §44 Sin falsos positivos: «Computación» no choca con un término prohibido
+- V2.8.13 §23.4 Nombres técnicos con signos válidos se aceptan
+- V2.8.14 §44 Renombrar vuelve a moderar, y solo lo hace el responsable
+- V2.8.15 §69 Cada rechazo queda en la auditoría con la regla, sin el nombre
+- V2.11.1 §57 Las rutas de chat responden 410 Gone
+- V2.11.2 §59 Cada canal valida su formato y se rechaza lo inseguro
+- V2.11.3 §59 Se normalizan y cada uno da un único enlace seguro
+- V2.11.4 §59 Un canal por tipo
+- V2.11.5 §59 Un contacto aceptado ve todos los canales que compartió el otro
+- V2.11.6 §56 Quien no es contacto no los ve
+- V2.11.7 §59 El correo institucional no se expone por omisión
+- V2.11.8 §56 Alias, contexto y canal preferido; solo entre contactos y con un canal que el otro comparte
+- V2.11.9 §56 La nota es personal: Ana no ve cómo la anotó Beto
+- V2.11.10 §58 En el perfil público solo aparecen los canales marcados como públicos
+- V2.11.11 §56 Deshecho el contacto, sus canales dejan de verse
+- V2.11.12 §59 Todos los canales son opcionales y se pueden quitar
+- V2.12.1 §61.1 Se pueden elegir insignias y contacto autorizado
+- V2.12.2 §61.2 Hay tres plantillas estáticas
+- V2.12.3 §61.4 / V3 §43.6 El descargo es el texto exacto de la especificación
+- V2.12.4 §61.3 Una presentación propia reemplaza la biografía, sin aprobación aparte
+- V2.12.5 §61.1 El contacto son los canales que compartió; el correo institucional no entra
+- V2.12.6 §60 Sin presentación propia se usa la biografía
+- V2.12.7 §61 Las tres plantillas generan un PDF
+- V2.12.8 §61.4 El descargo va dentro del PDF en todas las plantillas
+- V2.12.9 §61.2 Las plantillas cambian tipografía y color, no el contenido
+- V2.12.10 §61 La presentación y el contacto llegan al PDF, con caracteres escapados
+- V2.12.11 §61.3 Un texto atribuido a una sugerencia no aceptada no se exporta
+- V2.12.12 §61.2 Largo máximo y solo plantillas existentes
+- V2.12.13 La descarga por enlace sigue funcionando, también con plantilla
+- V2.12.14 §61 El CV es solo del estudiante
+- V2.13.1 §62 El panel docente se agrupa por semestre y solo con los suyos
+- V2.13.2 §62 Con estudiantes, perfiles activos, participación, proyectos visibles y necesidades de equipo
+- V2.13.3 §62 La suma por semestre cuadra con el total del alcance
+- V2.13.4 §28 Sin semestres habilitados, el panel no muestra a nadie
+- V2.13.5 §63 Dirección ve los recursos más consultados (personas que los abrieron)
+- V2.13.6 §63 Las tendencias de la carrera son de Dirección
+- V2.13.7 §64 Inscritos, confirmados, ausentes y quiénes volvieron
+- V2.13.8 §64 Métricas comparables por categoría
+- V2.13.9 §64 Solo sobre sus actividades
+- V2.14.1 §65 La ayuda se abre sin sesión (activar, recuperar)
+- V2.14.2 §62 §77 El docente ve las necesidades de equipo de sus semestres, y solo esas
+- V2.14.3 §28 Sin alcance no ve ninguna; un estudiante no entra
+- V2.14.4 §62 Sin correos en la vista del docente
+- V2.14.5 §77 La auditoría es de la Administración
+- V2.14.6 §69 Sin datos sensibles en la auditoría
+- V2.14.7 §77 La Administración gestiona recursos; un docente solo propone (pendiente; V4.1)
+- V2.15.1 §67 El estudiante inicia sesión en la app móvil
+- V2.15.2 §67 Un docente no obtiene sesión desde la app móvil
+- V2.15.3 §67 El mensaje lo orienta a la web
+- V2.15.4 §67 Tampoco la Administración
+- V2.15.5 §67 Desde la web el docente entra con normalidad
+- V2.15.6 §67 Una sesión de personal no se renueva desde el móvil
+- V2.15.7 §67 Y esa misma sesión sigue sirviendo en la web
+- V2.7.1 §41 Se registra un certificado con sus tecnologías
+- V2.7.2 §41 El listado trae las tecnologías
+- V2.7.3 §41 Solo tecnologías del catálogo, sin repetir
+- V2.7.4 §41 §22 Un certificado solo declarado no respalda tecnologías
+- V2.7.5 §41 V7.1 M08 Corroborada, sus tecnologías cuentan como respaldadas con su procedencia; con respaldo solo automático, no
+- V2.7.6 §41 Editar reemplaza la lista de tecnologías
+
+### `scripts/e2e-v3-2.mjs` — 207 casos
+
+> Cierre final V3.2 — verificación contra la API en marcha.
+
+- V32.1.1 Hay 200 estudiantes reales para el padrón de prueba
+- V32.1.2 §7.3 De 210 filas, exactamente las 10 nuevas son NEW
+- V32.1.3 §7.3 Las 200 existentes se clasifican, ninguna se crea dos veces
+- V32.1.4 §7.3 Aplicar crea las 10 cuentas nuevas
+- V32.1.5 §7.3 El resultado trae el resumen completo (nuevas, actualizadas, sin cambios, conflicto, inválidas)
+- V32.1.6 §7.3 El resumen cuadra con la previsualización
+- V32.1.7 §7.3 Correo existente con otro código es CONFLICT; la otra fila sigue NEW
+- V32.1.8 §7.3 La aplicación parcial crea la válida y omite el conflicto
+- V32.1.9 §7.3 La cuenta válida existe después de aplicar
+- V32.1.10 §7.6 Fila con una columna menos → INVALID que lo explica
+- V32.1.11 §7.6 Fila con una columna de más → INVALID, sin correr los valores
+- V32.1.12 §7.6 Correo repetido dentro del archivo → CONFLICT
+- V32.1.13 §7.6 Código repetido dentro del archivo → CONFLICT
+- V32.1.14 §7.6 Un CSV que no es UTF-8 se rechaza con un mensaje claro
+- V32.1.15 §7.6 El padrón de docentes también detecta la columna faltante
+- V32.1.16 §7.5 Una previsualización no aparece en el historial
+- V32.1.17 §7.5 Descartar borra el lote: ya no existe
+- V32.1.18 §7.5 El historial solo contiene lotes aplicados o fallidos
+- V32.1.19 §7.5 El lote aplicado sí queda en el historial
+- V32.1.20 §7.5 El mismo archivo se puede volver a subir después de descartarlo
+- V32.1.21 §7.5 Previsualizar no genera evento de auditoría
+- V32.1.22 §7.5 Aplicar sí queda auditado (IMPORT_APPLIED)
+- V32.1.23 §6.2 El listado de usuarios busca también por código universitario
+- V32.1.24 §8.6 Una cuenta pendiente muestra cuándo expira su invitación
+- V32.1.25 Un estudiante NO ve el historial de importaciones -> 403
+- V32.2.1 §8.3 Pedir activación de una cuenta ACTIVE responde ALREADY_ACTIVE
+- V32.2.2 §8.3 No afirma un envío y orienta a iniciar sesión o recuperar
+- V32.2.3 §8.3 No se registra una solicitud de activación (no hubo token ni correo)
+- V32.2.4 §8.3 La cuenta activa sigue entrando con su contraseña
+- V32.2.5 Alta de una cuenta pendiente
+- V32.2.6 §8.4 Una cuenta pendiente recibe la respuesta genérica con la espera
+- V32.2.7 §8.4 Volver a pedir no reinicia la cuenta atrás: informa lo que realmente queda
+- V32.2.8 §12 Un correo inexistente recibe la misma respuesta que uno pendiente
+- V32.2.9 §8.4 La espera también corre para correos inexistentes (no delata cuentas)
+- V32.2.10 §8.6 El administrador ve cuándo se envió y que expira en 48 h
+- V32.2.11 §8.1 Una cuenta suspendida no se delata ni se reactiva por esta vía
+- V32.2.12 §8.4 Recuperar contraseña sigue con respuesta genérica y espera real
+- V32.3.1 §10.1 Existe el área «Computación en la nube» con vocabulario propio
+- V32.3.2 §10.3 Las etiquetas de Redes ya no copian habilidades ni la palabra que confundía al sugeridor
+- V32.3.3 §10.2 AWS es una habilidad de Computación en la nube, con su alias
+- V32.3.4 §11.1 Linux: principal Redes, secundarias Ciberseguridad y Nube
+- V32.3.5 §10.5 El bug: alias «aws» sugiere Computación en la nube, no Redes
+- V32.3.6 §10.5 Prioridad 1: el alias exacto de una habilidad existente
+- V32.3.7 §10.5 Prioridad 2: la etiqueta exacta del área (palabra completa)
+- V32.3.8 §10.5 Prioridad 3: la relación con una habilidad ya clasificada
+- V32.3.9 §10.5 Sin subcadena bruta: «AS» y una palabra que contiene «aws» no sugieren nada
+- V32.3.10 §10.6 Sin sugerencia fuerte se guarda donde el administrador diga
+- V32.3.11 §10.4 Un nombre que ya es alias de otra habilidad es la misma: no se crea dos veces
+- V32.3.12 §11.2 Se guardan las secundarias sin repetir ni incluir la principal
+- V32.3.13 §11 El catálogo devuelve las áreas secundarias
+- V32.3.14 §11 Editar reemplaza las áreas secundarias
+- V32.3.15 §11 Un área secundaria que no existe se rechaza en su campo
+- V32.3.16 §11.5 La sugerencia usa la principal de la relacionada; la secundaria no reparte
+- V32.3.17 §10.6 Avisa que la etiqueta «postgresql» ya es una habilidad
+- V32.3.19 §11.3 Linux se acepta en un proyecto de Ciberseguridad (su área secundaria)
+- V32.3.20 §11.3 Pero no en un área que no es ni su principal ni una secundaria
+- V32.3.18 Un docente no crea habilidades -> 403
+- V32.4.1 Se crea una actividad con un área y una habilidad
+- V32.4.2 C6 Editar con 3 áreas ya no devuelve 500
+- V32.4.3 C6 Las 3 áreas quedan guardadas y la primera es la principal
+- V32.4.4 C7 Las 3 habilidades persisten al editar (y el resto de cambios también)
+- V32.4.5a §4 Quitar un área que todavía tiene habilidades elegidas se rechaza en su campo
+- V32.4.5 C6 Quitar un área (con sus habilidades) vuelve a funcionar
+- V32.4.6 Una edición inválida no cambia nada: ni el título ni las áreas
+- V32.4.7 §11.4 Sin indicar contexto, Python se trabaja en su área principal (IA)
+- V32.4.8 §11.4 Se puede indicar que Python se trabaja en Desarrollo Web (su secundaria)
+- V32.4.9 §11.4 El contexto se conserva al editar otra cosa
+- V32.4.10 §11.4 Un contexto en un área a la que la habilidad no pertenece → 400 en su campo
+- V32.4.11 §11.4 Si se quita el área del contexto, la habilidad vuelve a su área principal
+- V32.4.12 §11.4 Al crear, cada habilidad guarda el área en que se trabaja
+- V32.4.13 Cambiar la categoría persiste (la relación cargada ya no pisa el cambio)
+- V32.5.1 §6.4 Un título solo de símbolos se rechaza en su campo
+- V32.5.2 §38 La fecha final debe ser posterior a la inicial (error en endAt)
+- V32.5.3 §21.1 Un borrador puede quedar incompleto
+- V32.5.4 §18–§19 Publicarlo incompleto se rechaza, campo por campo (la habilidad ya no es obligatoria, V4.1)
+- V32.5.5 §18.1 Virtual exige el enlace de la reunión
+- V32.5.6 §18.1 Virtual guarda el enlace y oculta el aula
+- V32.5.7 §18.1 Híbrida pide aula y enlace
+- V32.5.8 §18.1 Presencial no guarda enlace de reunión
+- V32.5.9 §18.2 Se guardan varios enlaces de apoyo
+- V32.5.10 §18.2 Un enlace que no es https se rechaza
+- V32.5.11 §20 Las palabras de búsqueda salen de áreas, habilidades y alias (sin escribirlas)
+- V32.5.12 §16 Creador, responsables (1..N) y principal quedan separados
+- V32.5.13 §16 Un responsable gestiona la actividad aunque no la creó (opera su estado; V4.1)
+- V32.5.14 §17 El docente es el responsable de lo suyo: no nombra a otros
+- V32.5.15 §16 El docente suma como contacto a un estudiante de su alcance
+- V32.5.16 §16 Un estudiante fuera de su alcance no puede ser contacto
+- V32.5.17 §16 Solo un docente asigna a un estudiante como contacto
+- V32.5.18 §16 El estudiante contacto no gestiona nada -> 403
+- V32.5.19 §6.3 El buscador de contactos solo ofrece estudiantes del alcance del docente
+- V32.5.20 §17 La Sociedad solo puede nombrar responsables de la Sociedad
+- V32.5.21 Un estudiante no consulta candidatos -> 403
+- V32.5.22 §28 Se ofrecen PARTICIPATION_ONLY e INSTITUTION_ISSUED_CERTIFICATE
+- V32.5.23 §28 La opción histórica ya no se ofrece
+- V32.5.24 §29 Una externa no elige resultado: siempre espera la credencial del proveedor
+- V32.5.25 §18.3 Una imagen subida queda como ilustración de la actividad
+- V32.5.26 §18.3 Publicada, un estudiante puede ver su imagen
+- V32.5.27 §18.3 No se usa como imagen un archivo de otra persona
+- V32.5.28 §21.6 Cancelar sin motivo se rechaza
+- V32.5.29 §21.6 / §37 El estudiante ve el motivo de la cancelación
+- V32.5.30 §21.6 La cancelación queda auditada con su motivo
+- V32.5.31 §38 (C11) Editar no corre la hora: se conserva el instante
+- V32.5.32 §21.4 Lo que ya empezó cierra sus inscripciones solo (CLOSED)
+- V32.5.33 §21.5 Lo que ya terminó queda FINISHED solo
+- V32.5.34 §21.4 Cerrada, no acepta inscripciones
+- V32.6.1 El docente crea un borrador
+- V32.6.2 §24.1 Otro docente del mismo semestre no ve el borrador (ni en listas ni por URL)
+- V32.6.3 §24.1 Tampoco lo edita cambiando el id en la petición
+- V32.6.4 §24.1 Dirección no lo ve antes del envío
+- V32.6.5 §24.1 Administración tampoco, en la vista operativa
+- V32.6.6 §24.1 Un estudiante nunca ve un borrador
+- V32.6.7 §25 Está en «Mis actividades» de quien lo creó
+- V32.6.8 §23 Se envía a revisión
+- V32.6.9 §24.5 Enviada, aparece en la bandeja de Dirección
+- V32.6.10 §47 Dirección recibe ACTIVITY_REVIEW_SUBMITTED
+- V32.6.11 §23.1 Otro docente no retira un envío ajeno
+- V32.6.12 §23.1 «Cancelar envío» la devuelve a borrador para corregir
+- V32.6.13 §23.1 Sale de la bandeja y vuelve a ser privada
+- V32.6.14 §23.1 Sin envío pendiente no hay nada que retirar
+- V32.6.15 §23.1 La historia registra el retiro
+- V32.6.16 §47 Quien la propuso recibe ACTIVITY_REVIEW_OBSERVED
+- V32.6.17 §23.2 Observada, el creador corrige
+- V32.6.18 §47 Y ACTIVITY_APPROVED al aprobarse
+- V32.6.19 §23.3 (C10) Aprobada, el creador no cambia campos materiales
+- V32.6.20 §23.3 Pero sí la publica y sigue gestionándola
+- V32.6.21 §23.3 Dirección sí puede ajustarla
+- V32.6.22 §26 Cada cambio queda auditado
+- V32.6.23 §25 «Actividades de la carrera» la muestra; «Mis actividades» y la participación, no
+- V32.6.24 §24.6 Publicada, la ve el estudiante
+- V32.6.25 §24.2 El borrador de un integrante no lo ve otro
+- V32.6.26 §26 Dirección da seguimiento a lo aprobado (académico y extracurricular)
+- V32.6.27 §24.3 El borrador de Dirección no aparece a Administración ni a docentes
+- V32.6.28 §24.4 El borrador de Administración no lo ve Dirección ni su responsable hasta publicarse (V4.1)
+- V32.7.1 Se publica una actividad con todo lo que muestra la tarjeta
+- V32.7.2 §37 El listado trae imagen, fin, enlace de reunión y el primer enlace útil
+- V32.7.3 §37 Y las áreas y habilidades con su nombre, para resumirlas («+2»)
+- V32.7.4 §37 El detalle nombra a los responsables (sin exponer su correo)
+- V32.7.5 V2 §80 El estudiante sigue recibiendo la vista mínima
+- V32.7.6 §16 El responsable la tiene en «Mis actividades», con sus responsables
+- V32.7.7 §64 El responsable ve a los 12 inscritos (la web los pagina de a 10)
+- V32.7.8 §64 Cada fila trae nombre y estado, sin datos de más
+- V32.8.1 §28.3 Publicar con certificado institucional exige nombrar al emisor real
+- V32.8.2 §28.3 La actividad guarda el emisor real del certificado
+- V32.8.3 §28.3 Confirmar no fabrica un certificado: lo entrega el responsable
+- V32.8.4 Otro docente no lista los confirmados de una actividad ajena (aunque conozca el id)
+- V32.8.5 §28.3 El responsable ve a los confirmados que pueden recibirlo
+- V32.8.5b V7.1 DOC-03 El certificado no se entrega antes de que la actividad termine
+- V32.8.6 §28.3 No se entrega a quien no tiene la participación confirmada
+- V32.8.7 Otro docente no entrega certificados de una actividad ajena
+- V32.8.8 §28.3 El responsable entrega el certificado al confirmado
+- V32.8.9 §28.3 El estudiante lo recibe con el emisor real, su código y el archivo
+- V32.8.10 §28.3 Solo su titular (y quien lo entregó) descarga el certificado
+- V32.8.11 §47 El estudiante recibe el aviso de su certificado
+- V32.8.12 §28.3 La trayectoria lo muestra como emitido por la institución, no por Afinia
+- V32.8.13 §28.3 V7.1 Cambiar lo entregado exige motivo; con motivo actualiza el código, sin duplicar
+- V32.8.14 §6.5 Administración no entrega documentos académicos
+- V32.19.1 §54 En los ítems elegibles, la actividad dice que tiene certificado y quién lo emite
+- V32.19.2 §54 La vista previa lo pone en la línea de la actividad y no lo repite como constancia aparte
+- V32.19.3 §42 En la trayectoria figura como certificado del emisor real
+- V32.19.4 §54 El PDF sale de la misma selección, con el emisor real
+- V32.19.5 §54 Quien no tiene la participación confirmada no la mete en su currículo con el id
+- V32.9.1 §35 Un recurso guarda varias áreas (la principal primero), sus habilidades y una imagen
+- V32.9.2 §35.1 El estudiante lo busca y ve tipo, áreas, habilidades e imagen
+- V32.9.3 §35 Un recurso no tiene fechas, inscripción ni cupo
+- V32.9.4 §35.1 Se filtra por cualquiera de sus áreas y por habilidad
+- V32.9.5 §6.3 Los filtros ofrecen solo áreas con recursos, acotadas
+- V32.9.6 §35.1 Guardar como favorito (idempotente) y verlo en «Mis favoritos»
+- V32.9.7 §35.3 Guardar un recurso no aporta afinidad
+- V32.9.8 §35.1 Y quitarlo
+- V32.9.9 Solo el estudiante guarda favoritos -> 403
+- V32.9.10 §61 Un recurso retirado sale de la Biblioteca
+- V32.10.1 Sin favoritos, la actividad del área de interés se recomienda sin esa señal
+- V32.10.2 Un recurso guardado como favorito ya no suma al recomendador (V4.1)
+- V32.10.3 El puntaje no cambia por guardar favoritos (V4.1)
+- V32.10.4 §35.2 Por sí solo, un favorito no crea una recomendación
+- V32.10.5 §36 «Me interesa» no aporta afinidad
+- V32.10.6 §36 «Me interesa» no crea recomendaciones por sí solo (V4.1: solo suma a lo que ya coincide con lo declarado)
+- V32.10.7 §36 Una actividad que ya terminó se puede guardar
+- V32.10.8 §36 Pero no inscribirse
+- V32.11.1 §11.4 Python se registra como usado en Desarrollo Web (indicado) y React en su área
+- V32.11.2 §11.4 Sin indicarlo, se deduce su área principal (IA)
+- V32.11.3 §11.4 Un contexto en un área ajena a la tecnología se rechaza en su campo
+- V32.11.4 §11.4 Editar otra cosa conserva el contexto
+- V32.11.5 §11.4 Si se quita el área del contexto, vuelve a su área principal
+- V32.14.1 §33 La credencial histórica guarda varias áreas (la primera es la principal)
+- V32.14.2 §50.1 Cada tecnología guarda el área en que se acredita
+- V32.14.3 §33 Con áreas declaradas, una tecnología de otra área se rechaza en su campo
+- V32.14.4 Compatibilidad: con solo `academicAreaId` sigue funcionando y deduce el contexto
+- V32.15.1 El motor vigente aplica el contexto explícito (versión 5 o posterior; V7.1 D04 = 6)
+- V32.15.2 §11.5 La tecnología corroborada suma en el área de su contexto (Interfaces Web)
+- V32.15.3 §11.5 Y no en su área principal: no se reparte por todas sus áreas posibles
+- V32.15.4 §12.3 Una credencial sin área no se asigna por coincidencia de texto con el nombre del área
+- V32.15.5 §12.3 Ni etiquetas ni texto aportan afinidad
+- V32.16.1 §25 Otro docente la ve en «Actividades de la carrera» y no en «Mis actividades»
+- V32.16.2 §62 Verla no la vuelve suya: no la edita cambiando el id
+- V32.16.3 §25 Sigue en «Mis actividades» de quien la creó
+- V32.18.1 §59 Solo Administración consulta la auditoría (docente y Dirección -> 403)
+- V32.18.2 §59 Los filtros ofrecen módulos y acciones en palabras, no códigos
+- V32.18.3 §59 Cada evento trae actor, módulo, acción, fecha y resultado, de a 10
+- V32.18.4 §59 El filtro por módulo funciona
+- V32.18.5 §59 El filtro por actor encuentra lo que hizo esa persona
+- V32.18.6 §59 El filtro por resultado funciona
+- V32.18.7 §59 El filtro por fechas funciona (hora de Bolivia)
+- V32.18.8 §59 El detalle no expone contraseñas, tokens ni códigos
+- V32.18.9 §59 Los eventos automáticos figuran con actor «Sistema»
+- V32.18.10 §60 El diagnóstico de correo no está al alcance de otros roles
+- V32.18.11 §60 Ni en desarrollo devuelve la contraseña SMTP
+
+### `scripts/e2e-v3.mjs` — 366 casos
+
+> Especificación Maestra Final V3.1 — verificación contra la API en marcha.
+
+- V3.2.1 §7.1 El padrón de docentes se previsualiza en su propio circuito
+- V3.2.2 §7.1 Fila válida → NEW con sus semestres autorizados
+- V3.2.3 §7.1 Un semestre fuera de 1 a 8 → INVALID con motivo
+- V3.2.4 §7 Un docente con código EST- → INVALID (prefijo del rol)
+- V3.2.5 §7 Un correo que pertenece a un estudiante → CONFLICT
+- V3.2.6 §7.1 Un código repetido dentro del archivo → CONFLICT
+- V3.2.7 Un lote de docentes no se aplica por la ruta de estudiantes
+- V3.2.8 §7.1 Aplicar crea la cuenta docente
+- V3.2.9 §7.1 Idempotente: un lote aplicado no se vuelve a aplicar
+- V3.2.10 §7 La cuenta nace docente, pendiente de activación y con su código DOC-
+- V3.2.11 §8.2 Sus semestres autorizados quedan como alcance docente
+- V3.2.12 §7.1 Reimportar lo mismo → UNCHANGED
+- V3.2.13 §7.1 Cambiar semestres → UPDATE que lo explica
+- V3.2.14 §8.2 La actualización reemplaza los semestres habilitados
+- V3.2.15 El historial de docentes solo muestra lotes de docentes
+- V3.2.16 §7.1 El padrón de estudiantes acepta current_semester
+- V3.2.17 §8 Sin arrastre, el docente de 1º no ve a un estudiante de 3º
+- V3.2.18 §8.1 Administración fija el arrastre; se normaliza sin el semestre actual
+- V3.2.19 §8.1 Con arrastre a 1º, el docente de 1º ya puede acompañarlo
+- V3.2.20 §8.1 Y aparece en su listado de estudiantes
+- V3.2.20b §8.1 Semestres de arrastre repetidos → 400
+- V3.2.21 §8.1 El estudiante no edita su propio alcance
+- V3.2.22 §8.1 El arrastre solo aplica a estudiantes
+- V3.2.23 §8.2 Usuarios filtra los docentes para configurar sus semestres
+- V3.4.1 §9 Se crea un área con etiquetas
+- V3.4.2 §9.4 Las etiquetas se normalizan (minúsculas, espacios)
+- V3.4.3 §9.4 Advierte las etiquetas demasiado generales
+- V3.4.4 §9.4 Muestra qué áreas ya usan cada etiqueta
+- V3.4.5 §9.4 Al editar, el área no choca consigo misma
+- V3.4.6 §9.4 Una etiqueta repetida en la misma área se bloquea
+- V3.4.7 El análisis de etiquetas es de Administración
+- V3.4.8 §9.2 Se registra una habilidad en esa área
+- V3.4.9 §9.3 Una tecnología nueva hereda la sugerencia de una ya clasificada (catálogo dinámico)
+- V3.4.10 §74 Guardarla en un área incoherente no pasa en silencio: pide confirmación
+- V3.4.11 §9.3 Con un motivo explícito sí se guarda (y se audita)
+- V3.4.12 §67 Una habilidad de un área no elegida → 400 «pertenece a otra área»
+- V3.4.13 §4 Con el área de la habilidad elegida, se publica
+- V3.5.1 §11.2 El estudiante elige un avatar del catálogo
+- V3.5.2 §11.2 Nada fuera del catálogo: ni URLs ni claves inventadas
+- V3.5.3 §11.2 Puede quitarlo
+- V3.5.4 §11.1 Cada pestaña guarda lo suyo: cambiar «Sobre mí» no toca la disponibilidad
+- V3.5.5 §6.1 El semestre sigue siendo institucional (400)
+- V3.6.1 §12.1 Una oportunidad toca varias áreas; la primera es la principal
+- V3.6.2 §12.2 Dirección crea internas académicas sin revisión (NOT_REQUIRED)
+- V3.6.3 §4 Una habilidad de un área no elegida → 400 en su campo
+- V3.6.4 §12.1 Una externa exige proveedor y enlace oficial (errores por campo)
+- V3.6.5 §12.1 El docente propone una externa con proveedor y credencial esperada
+- V3.6.6 §17 Los dominios del emisor se guardan normalizados
+- V3.6.7 §12.2 Lo que propone el docente (también externas) pasa por Dirección
+- V3.6.8 §49 Un dominio inválido → 400
+- V3.6.9 §12.2 La Sociedad propone externas complementarias que revisa Dirección
+- V3.6.10 §6.5 Administración debe nombrar un responsable académico
+- V3.6.11 §12.2 El responsable de una académica es docente o Dirección
+- V3.6.12 §12.2 Administración publica sin revisión y conserva al responsable real
+- V3.6.13 V3.2 §17 Dirección reasigna el responsable; el docente no
+- V3.6.14 §12 Se filtran las externas
+- V3.6.15 §12.1 Filtrar por un área encuentra las oportunidades que la tienen como secundaria
+- V3.6.16 §12 El estudiante ve un único universo: origen y áreas de cada oportunidad
+- V3.7.1 §14 La oportunidad declara qué genera al terminar (la asistencia queda en la trayectoria)
+- V3.7.2 §13.1 Nunca se pide al estudiante evidencia de asistencia (el flag se ignora)
+- V3.7.3 §14 Una externa no emite constancia interna (su resultado es la credencial)
+- V3.7.4 §13 El estudiante se inscribe
+- V3.7.5 §65 La inscripción queda auditada (ACTIVITY_REGISTERED)
+- V3.7.6 §13.1 El estudiante no sube evidencia de que fue a una actividad
+- V3.7.7 §13 El responsable confirma la participación
+- V3.7.8 §14.1 Confirmar la asistencia no emite una constancia (V5 §1.2)
+- V3.7.9 §38 Tampoco se emite pidiéndola a mano (V5 §7.2)
+- V3.7.10 §14.1 La corrección a ausente funciona sin constancias de por medio
+- V3.7.11 Y volver a confirmar tampoco emite una constancia nueva
+- V3.7.12 §14 Sin política de constancia, confirmar no emite constancia
+- V3.7.13 §14.2 Una interna puede conducir a una credencial de un tercero (con su proveedor)
+- V3.8.1 §12 Se crea la oportunidad externa del proveedor
+- V3.8.2 §15 El estudiante se registra (REGISTERED)
+- V3.8.3 §15 En una externa no se «confirma asistencia»: se registra la aceptación
+- V3.8.4 §15 El responsable registra que el proveedor lo aceptó (ACCEPTED)
+- V3.8.5 §65 La aceptación queda auditada (EXTERNAL_OPPORTUNITY_ACCEPTED)
+- V3.8.6 §12 La aceptación ocupa cupo: con cupo 1, no entra un segundo
+- V3.8.7 Aceptado, el estudiante ya no se da de baja por su cuenta
+- V3.8.8 §15 ACCEPTED ≠ CREDENTIAL_EARNED: mientras no termine, no habilita adjuntar
+- V3.8.9 §15 La oportunidad en curso no aparece en «Adjuntar credencial»
+- V3.8.10 §15 Y la API lo rechaza aunque se envíe el id a mano
+- V3.8.11 §15 En una interna, aceptar es admitir la solicitud (no la aceptación de un proveedor ni la asistencia)
+- V3.8.12 §17 Un estudiante no ve la referencia de validación -> 403
+- V3.8.13 §17 Un docente que no responde por la oportunidad no la edita -> 403
+- V3.8.14 §17 El patrón del código no admite expresiones libres (sin ReDoS)
+- V3.8.15 §17 Solo una oportunidad que espera credencial lleva referencia
+- V3.8.16 §17 El responsable sube el certificado de ejemplo
+- V3.8.17 §27 No puede enlazar como ejemplo un archivo de otra persona
+- V3.8.18 §17 Referencia: curso esperado, patrón, ejemplo, y los dominios y proveedor de la oportunidad
+- V3.8.19 §65 La referencia queda auditada
+- V3.8.20 §17 El responsable abre el ejemplo
+- V3.8.21 §17 Un estudiante no puede bajar el ejemplo (no es una plantilla para imitar)
+- V3.8.22 El responsable da por finalizada la oportunidad
+- V3.8.23 §15 Terminada y aceptado: aparece en «Adjuntar credencial» (EVIDENCE_ELIGIBLE)
+- V3.8.24 §15 Se registra que la evidencia quedó habilitada (punto de notificación para B16)
+- V3.8.25 §15 A quien no fue aceptado no le aparece
+- V3.8.26 §15 Ni puede adjuntar una credencial a esa oportunidad
+- V3.8.27 §15 Adjunta la credencial de la oportunidad (source = opportunity)
+- V3.8.28 §65 Auditada (EXTERNAL_CREDENTIAL_CREATED)
+- V3.8.29 Una sola credencial por oportunidad
+- V3.8.30 Ya adjunta, deja de aparecer en el selector
+- V3.8.31 §5.6 La procedencia se ve: de qué oportunidad viene (sin datos internos de la oportunidad)
+- V3.8.32 §16 El origen no se cambia editando la credencial
+- V3.8.33 §16 Una credencial histórica no exige oportunidad previa (source = historical_external)
+- V3.8.34 §15 Aceptado en una que ya terminó: elegible de inmediato
+- V3.8.35 §15 Y queda registrado el aviso de evidencia habilitada
+- V3.8.36 §14.2 Una interna que conduce a una credencial también la habilita al confirmar y terminar
+- V3.9.1 §18.2 V7.1 URL oficial que identifica la credencial y nombra al estudiante: VERIFIED_MATCH como hallazgo, pendiente de Dirección
+- V3.9.2 §18.6 La IA no interviene en el nivel: respaldo determinista
+- V3.9.3 §19 V4.1 B30 V7.1 La página oficial de otra persona contradice (FLAGGED) y queda para la decisión de Dirección
+- V3.9.4 §20 Página que requiere JavaScript o emisor desconocido: «responde, sin prueba legible», nunca corrobora
+- V3.9.5 (control) Una URL de Cisco fuera de sus dominios no puede corroborar
+- V3.9.6 §18.2 Proveedor caído: UNREACHABLE e INCONCLUSIVE, no «falso»
+- V3.9.7 §19 URL a un dominio que no es del emisor declarado: FLAGGED (no se borra)
+- V3.9.8 §19 La credencial FLAGGED sigue registrada
+- V3.9.9 §49 SSRF: la metadata de la nube no se consulta y la credencial queda señalada
+- V3.9.10 §18.1/§49 El QR se lee y su URL pasa por la misma protección SSRF (red interna bloqueada)
+- V3.9.11 §19 V7.1 QR a la verificación oficial que coincide: hallazgo favorable, pendiente de Dirección
+- V3.9.12 §18.1/§48 Sin QR no falla: archivo legible y coherente queda SUPPORTED (respaldo parcial)
+- V3.9.13 §18.3 V7.1 Open Badge 2.0 hosted del emisor con destinatario propio: hallazgo favorable, pendiente de Dirección
+- V3.9.14 §18.3 Insignia de otra persona: FLAGGED
+- V3.9.15 §17 Código que no sigue el patrón del proveedor: FLAGGED
+- V3.9.16 §19 El documento es de otro curso y otro emisor que la oportunidad: FLAGGED
+- V3.9.17 §19 Sin URL, el documento coincide con la oportunidad: SUPPORTED, no CORROBORATED
+- V3.9.18 §16 V7.1 Histórica: fases técnicas «no aplica» y directo a revisión de Dirección
+- V3.9.19 §16 Una credencial de oportunidad ya llega pedida: no hay que pedirla
+- V3.9.20 §16 Y la API no crea un segundo pedido
+- V3.9.21 §16 Un docente ajeno no ve el documento del estudiante
+- V3.9.22 V7.1 Ya está pedida: no se pide dos veces
+- V3.9.23 Y la vista no ofrece pedirla otra vez
+- V3.9.24 §6.5 V4.1 Revisan Dirección y, como excepción auditada, Administración; ni docente ni estudiante
+- V3.9.25 §16 V7.1 Dirección ve la solicitud con su origen y sin procesamiento técnico
+- V3.9.26 §16 Con la revisión pedida, Dirección abre el documento
+- V3.9.27 §16 Decidir exige explicar cómo se comprobó
+- V3.9.28 §16 La revisión excepcional es la única vía para corroborar una histórica sin verificador
+- V3.9.29 §65 Queda auditada (EXTERNAL_CREDENTIAL_MANUAL_REVIEWED)
+- V3.9.30 §19 V7.1 Si cambia lo declarado, la revisión anterior queda archivada y se reenvía a Dirección
+- V3.9.31 Administración puede revalidar lo procesado con una versión anterior del validador
+- V3.10.1 §21 Un borrador se guarda incompleto
+- V3.10.2 §22 La lista de requisitos dice qué falta
+- V3.10.3 §22 Activar sin cumplir los requisitos → 400 con lo que falta
+- V3.10.4 §22 Crear como ACTIVE sin requisitos no deja nada a medias
+- V3.10.5 §21.2 Un proyecto toca varias áreas, con tecnologías de cada una
+- V3.10.6 §4 Una tecnología de otra área se rechaza
+- V3.10.7 §22 Un enlace que no es de repositorio no sirve
+- V3.10.8 §22 Un repositorio privado no sirve
+- V3.10.9 §22 Uno que no existe tampoco
+- V3.10.10 §22 Repositorio público comprobado
+- V3.10.11 §22 Una invitación sin responder bloquea la activación
+- V3.10.12 §22 Aceptar no basta: el integrante confirma su contribución
+- V3.10.13 §22 Confirmada, solo falta la evidencia de funcionamiento
+- V3.10.14 §22.1 Con una evidencia del funcionamiento, cumple todo
+- V3.10.15 §22 Pasa a ACTIVE
+- V3.10.16 §39/§65 La activación queda en la bitácora y en la auditoría
+- V3.10.17 §22 Un proyecto activo no puede quedarse sin áreas
+- V3.10.18 El camino completo de un estudiante deja el proyecto activo
+- V3.10.19 §40 PUBLIC_LINK genera un enlace secreto
+- V3.10.20 §40 Cualquiera con el enlace ve el resumen, sin iniciar sesión
+- V3.10.21 §40 El resumen no expone integrantes, archivos, bitácora ni auditoría
+- V3.10.22 §40 Un enlace inventado no lleva a nada
+- V3.10.23 §40 Al cambiar la visibilidad, el enlace deja de funcionar
+- V3.10.24 Solo el responsable vincula el proyecto a un equipo
+- V3.10.25 §40 PRIVATE: alguien del equipo que no es integrante del proyecto no lo ve
+- V3.10.26 §40 TEAM: el equipo vinculado sí lo ve
+- V3.10.27 Nadie vincula el proyecto de otra persona
+- V3.10.28 §21.1 Solo se vincula un equipo del que se forma parte
+- V3.11.1 §24.1 Repositorio público, con su raíz y manifiestos controlados
+- V3.11.2 §24.3 package.json contiene «react» → React corroborada, con su origen
+- V3.11.3 §24.3 «@nestjs/core» → NestJS
+- V3.11.4 §24.3 «pg» → señal de PostgreSQL
+- V3.11.5 §24.3 docker-compose con servicio postgres → señal adicional de PostgreSQL
+- V3.11.6 §29 Redis sin rastro queda DECLARADA, no falsa
+- V3.11.7 §24.4 Lo encontrado y no declarado se informa sin añadirlo
+- V3.11.8 §24.1 Último push y README
+- V3.11.9 §24.3 requirements.txt: «fastapi» → FastAPI y «psycopg2-binary» → PostgreSQL
+- V3.11.10 §24.6 Dentro del plazo, la respuesta guardada evita volver a preguntar
+- V3.11.11 El responsable pide volver a comprobar
+- V3.11.12 §24.6 Al volver a preguntar se manda el ETag (If-None-Match)
+- V3.11.13 §24.6 Sin cambios (304), se reutiliza lo guardado sin gastar cuota
+- V3.11.14 §24.6 Cuota agotada: queda «sin comprobar», avisa y no bloquea
+- V3.11.15 §24.6 Un fallo pasajero se reintenta y se recupera
+- V3.11.16 §26 Demo: accesible, título, HTTPS y metadata pública
+- V3.11.17 §26 De una demo no se deduce backend ni base de datos
+- V3.12.1 §30.1 El rol propuesto sale de un catálogo controlado
+- V3.12.2 §31 Se crea el proyecto con uno de mis equipos
+- V3.12.3 §31 Se precargan los integrantes del equipo como invitaciones (sin el responsable)
+- V3.12.4 §31 La bitácora conserva que las invitaciones salieron del equipo
+- V3.12.5 Repetirlo no duplica invitaciones
+- V3.12.6 Solo el responsable invita al equipo
+- V3.12.7 §30 Mientras no respondan, no se activa
+- V3.12.8 §30 Aceptar no basta: cada uno confirma su contribución
+- V3.12.9 §30.1 Al confirmar, el rol también es del catálogo
+- V3.12.10 §30 Pedir una corrección exige explicar qué
+- V3.12.11 §30 El integrante pide corregir lo que le propusieron; queda sin confirmar
+- V3.12.12 §39 La corrección queda en la bitácora
+- V3.12.13 El responsable edita su contribución directamente
+- V3.12.14 §30 Con una corrección pendiente, el proyecto no se activa
+- V3.12.15 §30 Cuando todos confirman, se activa
+- V3.13.1 §24.4 React: corroborada por manifiesto
+- V3.13.2 §29 Redis sin rastro: DECLARADA, no falsa ni restada
+- V3.13.3 §24.4 TypeScript: corroborada por los lenguajes del repositorio
+- V3.13.4 §28 Repositorio + corroboración técnica, sin señal independiente: SUPPORTED
+- V3.13.5 §28 V4.1 §12 Una captura no es fuente independiente: sigue SUPPORTED y lo explica
+- V3.13.6 §25 La explicación nombra la tecnología respaldada
+- V3.13.7 §28 Sin repositorio, una evidencia no basta: DECLARED
+- V3.13.8 §28 Repositorio + contexto, sin corroboración técnica: SUPPORTED, no CORROBORATED
+- V3.13.9 §29 El estudiante no confirma sus propias tecnologías
+- V3.13.10 §8.2 Un docente fuera de su alcance no puede
+- V3.13.11 §29 Confirmar exige retroalimentación específica
+- V3.13.12 §29 El docente autorizado confirma Redis: CORROBORATED_BY_ACADEMIC_REVIEW
+- V3.13.13 §28 Con retroalimentación docente: REVIEWED (no es aprobación oficial)
+- V3.13.14 La confirmación queda como retroalimentación visible para el equipo
+- V3.13.15 Solo se confirma una tecnología declarada en el proyecto
+- V3.13.16 Administración recalcula el respaldo con las reglas vigentes, en tandas
+- V3.13.17 Solo administración
+- V3.14.1 §35 El motor vigente es la versión 4 o posterior (V3.2: 5)
+- V3.14.2 §35.1 Un proyecto DRAFT no puntúa, aunque esté corroborado
+- V3.14.3 §35.3/§37 SUPPORTED no suma afinidad, pero sí respaldo
+- V3.14.4 §35.3 CORROBORATED + tecnología confirmada y corroborada: 18
+- V3.14.5 §35.1 Una tecnología solo declarada en el proyecto no puntúa
+- V3.14.6 §35.3 REVIEWED: 22
+- V3.14.7 §35.4 Una credencial sin corroborar no suma afinidad
+- V3.14.8 §35.4 CORROBORATED: 15
+- V3.14.9 §35.2 Una participación confirmada puntúa en todas las áreas de la actividad
+- V3.14.10 §36 Habilidad respaldada con su origen (proyecto)
+- V3.14.11 §36 La credencial corroborada respalda su tecnología
+- V3.14.12 §36 La tecnología solo declarada en el proyecto no figura como respaldada por él
+- V3.14.13 §36 Sin porcentaje ni puntaje de dominio por habilidad
+- V3.15.1 §34 / V6 §9.2 Reparto publicado: 40 / 30 / 15 / 10 (sin el 5 % de clics)
+- V3.15.2 §34 Interés explícito 40 y tecnología de interés 15
+- V3.15.3 §34 Área de mejora 30
+- V3.15.4 §34 La afinidad no es factor de ninguna recomendación
+- V3.15.5 Los motivos suman el puntaje y cada uno explica por qué se muestra
+- V3.15.6 §34.1 «No me interesa»
+- V3.15.7 §34.1 Queda registrado RECOMMENDATION_DISMISSED
+- V3.15.8 §34.1 No modifica los intereses del perfil
+- V3.15.9 Lo descartado no vuelve a proponerse
+- V3.15.10 V6 §9.2 Descartar ya no baja lo parecido: el orden sale solo de lo declarado
+- V3.15.11 Lo no parecido no se ve afectado
+- V3.15.12 §34 Guardar algo parecido ya no suma (V4.1: no es señal del recomendador)
+- V3.16.1 §33 PARTICIPATION_CONFIRMED llega al estudiante, no leída, con enlace
+- V3.16.2 §33.1 La misma alerta no se repite (dedupe_key)
+- V3.16.3 Nadie marca ni ve una notificación ajena -> 404
+- V3.16.4 La bandeja de otro no la incluye
+- V3.16.5 Marcar como leída baja el contador
+- V3.16.6 Filtro de no leídas
+- V3.16.7 La vuelta de recordatorios corre (cada media hora sola)
+- V3.16.8 §33.1 Inscrito: aviso el día antes, una sola vez aunque la vuelta corra dos veces
+- V3.16.9 §33.1 Y otro unas horas antes
+- V3.16.10 Nada para lo que falta mucho
+- V3.16.11 §33.1 Interesado: un solo aviso, con menos frecuencia
+- V3.16.12 §33 TEAM_INVITATION
+- V3.16.13 Invitación a proyecto
+- V3.16.14 §33 / V3.2 §47 PROJECT_CONFIRMATION_REQUIRED al aceptar
+- V3.16.15 §33 PROJECT_CONTRIBUTION_CHANGED
+- V3.16.16 §33 TEACHER_FEEDBACK_RECEIVED al responsable y a los integrantes
+- V3.16.17 Marcar todas como leídas
+- V3.17.1 §55 Una habilidad de otra área se rechaza
+- V3.17.2 Semestres fuera de rango se rechazan
+- V3.17.3 §55 Necesidad con semestres objetivo, áreas, skills y cupos
+- V3.17.4 La ve quien cursa un semestre objetivo, con sus cupos
+- V3.17.5 §55 No la ve quien está en otro semestre
+- V3.17.6 Ni puede postular cambiando el id a mano -> 404
+- V3.17.7 El responsable no postula a su propia necesidad
+- V3.17.8 §31 Postula
+- V3.17.9 No se postula dos veces
+- V3.17.10 §55 Sin abuso de texto libre: presentación de hasta 300
+- V3.17.11 §33 TEAM_APPLICATION al responsable por cada una
+- V3.17.12 Otro estudiante no ve las postulaciones
+- V3.17.13 Ni decide sobre ellas -> 404
+- V3.17.14 El responsable ve quién, su semestre y qué cubre, sin ranking
+- V3.17.15 §55 Rechazar exige un motivo
+- V3.17.16 §55 Solo motivos predefinidos
+- V3.17.17 «Otro motivo» pide un comentario breve
+- V3.17.18 Rechaza con motivo y comentario opcional
+- V3.17.19 §33 TEAM_APPLICATION_REJECTED con el motivo
+- V3.17.20 Un rechazo no se reabre insistiendo
+- V3.17.21 §31 Aceptar constituye el equipo si no existía
+- V3.17.22 §33 TEAM_APPLICATION_ACCEPTED
+- V3.17.23 Entra al equipo y baja el cupo
+- V3.17.24 Con los cupos llenos la necesidad se cierra
+- V3.17.25 Y quien esperaba recibe «equipo completo», no silencio
+- V3.17.26 Una necesidad cerrada no recibe postulaciones
+- V3.17.27 Sin semestres objetivo la ve y postula cualquiera
+- V3.17.28 Retirar permite volver a postular, sin filas nuevas
+- V3.17.29 §56 Las sugerencias solo traen semestres elegibles
+- V3.17.30 §31 El equipo formado por postulaciones se usa en un proyecto: precarga sus integrantes
+- V3.17.31 §32 Sin chat: la mensajería sigue retirada (410)
+- V3.18.0 Preparación: proyecto corroborado, certificado institucional registrado y credencial declarada
+- V3.18.1 §42 Distingue Declarado, Con respaldo, Corroborado, Revisado e Inconcluso
+- V3.18.2 El proyecto revisado por un docente aparece como tal y es elegible para el currículo
+- V3.18.3 El borrador sigue en la trayectoria como inconcluso, explicado
+- V3.18.4 La inscripción sin confirmar dice qué le falta
+- V3.18.5 La participación confirmada está corroborada por el responsable
+- V3.18.6 La credencial sin corroborar sigue en la trayectoria, sin ofrecerse al currículo
+- V3.18.7 §42 Incluye constancias y feedback docente
+- V3.18.8 §42 Y la evolución de afinidad y respaldo
+- V3.18.9 La trayectoria es del estudiante: otro rol no la pide
+- V3.18.10 §43.1 / V6 §10.4 Paso 1: las nueve secciones, en orden y con lo que es cada una
+- V3.18.11 §43.3 Proyectos: solo el activo y corroborado; el borrador queda fuera con su motivo
+- V3.18.12 §43.1 Actividades internas confirmadas, separadas en académicas y extracurriculares
+- V3.18.13 §44 La inscripción sin confirmar no se ofrece
+- V3.18.14 §44 El documento se indica en la misma actividad, con su emisor real
+- V3.18.15 §45 Una credencial no corroborada no se ofrece: no prueba que terminaste
+- V3.18.16 §43.2 Paso 2: entra solo el ítem marcado
+- V3.18.17 La constancia de una actividad no marcada sigue como constancia
+- V3.18.18 §43.4 El orden elegido se respeta
+- V3.18.19 §44 Si la actividad ya está, su constancia no se duplica como otra experiencia
+- V3.18.20 §43.3 Pedir una credencial no corroborada por id se rechaza
+- V3.18.21 Y un borrador también
+- V3.18.22 Ni el proyecto de otra persona metiendo su id
+- V3.18.23 Una sección inventada en la selección se rechaza
+- V3.18.24 Sin lista, entran todos los elegibles con su nivel
+- V3.18.25 §43.4 El PDF sale de la misma selección
+- V3.18.26 §43.6 / V6 §10.4 Con el aviso del resumen
+- V3.18.27 Y sin lo que no se marcó
+- V3.19.1 §57 Marcar intereses o declarar un certificado no da puntos
+- V3.19.2 §57 Un borrador no da puntos, aunque se le suban varias capturas
+- V3.19.3 V4.1 §9.3 Activo y corroborado: el estudiante no se da puntos por su proyecto
+- V3.19.4 Idempotente: consultar o sumar archivos no repite puntos
+- V3.19.5 §32/§57 Aceptar contactos no da puntos: no se puede acumular aceptándose entre amigos
+- V3.19.6 V5 §10 Una colaboración aceptada (equipo) ya no suma: es una familia retirada
+- V3.19.7 §57 Y los puntos no mueven la afinidad ni el respaldo
+- V3.19.8 §57 El desglose de afinidad no menciona puntos ni insignias
+- V3.19.9 Los criterios se administran y se consultan
+- V3.19.10 Las insignias muestran si se obtuvieron y su avance
+- V3.20.1 §54 El Inicio de Administración cuenta cuentas por rol
+- V3.20.2 Y dice lo que requiere atención
+- V3.20.3 Del correo solo el modo: ni credenciales ni correos de personas
+- V3.20.4 … no ve el Inicio de Administración
+- V3.20.5 §52 El Inicio de Dirección muestra lo pendiente
+- V3.20.6 Una propuesta enviada aparece en lo pendiente
+- V3.20.7 … no ve lo pendiente de Dirección
+- V3.20.8 §52 Analítica trae la evolución por área y mes
+- V3.20.9 §65 Cada fila respeta el tamaño mínimo de grupo o se suprime con su motivo
+- V3.20.10 Agregada por mes: sin identificadores de estudiantes
+- V3.20.11 Un docente no ve la analítica de la carrera
+- V3.20.12 §51 El resumen del panel docente responde dentro de su alcance
+- V3.20.13 §53 Las métricas de la Sociedad traen periodo, categoría y área para filtrar
+- V3.20.14 Y ningún dato de perfiles
+- V3.22.1 §60 La pestaña Avisos tiene su contador
+- V3.22.2 Cada aviso trae título, texto, enlace y estado de lectura
+- V3.22.3 El enlace lleva a una sección que la app sabe abrir (Actividades)
+- V3.22.4 «Para ti» recibe grupos con ítems, motivo y estado
+- V3.22.5 «Historial» se arma con las inscripciones confirmadas
+- V3.22.6 §42 Mi trayectoria en la app: niveles y la actividad confirmada
+- V3.22.7 §55 La app ve la necesidad con cupos, semestres y su postulación
+- V3.22.8 Postula desde la app y la ve en «Mis postulaciones»
+- V3.22.9 Y puede retirarla
+- V3.23.1 Con limit responde { items, total, limit, offset }
+- V3.23.2 Lo más próximo primero
+- V3.23.3 El estudiante no ve borradores
+- V3.23.4 offset avanza por la lista sin cambiar el total
+- V3.23.5 Un % en la búsqueda se busca como texto, no como comodín
+- V3.23.6 «Interesadas» e «Inscritas» salen del servidor
+- V3.23.7 Cada ítem trae su propia inscripción
+- V3.23.8 Se rechaza …
+- V3.23.9 Sin limit, la lista completa de siempre (compatibilidad)
+- V3.23.10 «Las mías» son solo las propias
+- V3.24.1 §65 … queda en la auditoría del proyecto
+- V3.24.2 §65 AFFINITY_RECALCULATED, sin puntajes en la metadata
+- V3.24.3 §65 CONTACT_ACCEPTED, con quien aceptó
+- V3.24.4 §65 TEAM_APPLICATION_CREATED, sin el texto de la presentación
+- V3.24.5 §65 TEAM_MEMBER_ACCEPTED al aceptar una postulación
+- V3.24.6 §65 CURRICULUM_EXPORTED: qué secciones, nunca el contenido
+- V3.24.7 La auditoría no la ve un estudiante
+
+### `scripts/e2e-v4-1.mjs` — 166 casos
+
+> Cierre V4.1 — verificación contra la API en marcha.
+
+- V41.1.1 B03 «…» se acepta y se guarda igual
+- V41.1.2 B04 Solo espacios no se guarda como lugar
+- V41.1.2 B04 «…» se rechaza con el error en su campo
+- V41.1.3 B04 La misma regla al editar: «0000» se rechaza
+- V41.1.4 B03 Y una corrección válida se guarda
+- V41.1.5 Una actividad virtual no necesita aula (la regla no la afecta)
+- V41.2.1 B05 A41-005 El listado de gestión trae las habilidades con su área (de ahí se hidrata la edición)
+- V41.2.2 B05 Editar otro campo no borra áreas ni habilidades
+- V41.2.3 B07 La misma habilidad no queda dos veces
+- V41.2.4 B06 V41-01 Una charla general se publica con su área y sin inventar una habilidad
+- V41.2.5 Pero al menos un área sigue siendo obligatoria
+- V41.2.6 B10 A41-007 Administración guarda un borrador sin responsable
+- V41.2.7 A41-007 Publicarlo sin responsable se rechaza en el campo del responsable
+- V41.2.8 A41-007 Con responsable se publica
+- V41.2.9 A41-007 Crear y publicar de una vez sin responsable sigue rechazándose
+- V41.2.10 B08 Sin imágenes: ni portada ni lista
+- V41.2.11 B08 Una imagen: es la portada (compatibilidad con imageUrl)
+- V41.2.12 B08 Tres imágenes en el orden elegido; la primera es la portada
+- V41.2.13 B08 Cinco imágenes se aceptan
+- V41.2.14 B08 Seis imágenes se rechazan en su campo
+- V41.2.15 B08 Cambiar la portada reordena sin perder imágenes
+- V41.2.16 B08 Quitar una imagen conserva las demás
+- V41.2.17 B08 Un cliente antiguo (solo imageFileId) cambia la portada sin borrar el resto
+- V41.2.18 B08 No se usa como imagen un archivo de otra persona
+- V41.2.19 B08 La segunda imagen de un borrador no se sirve a un estudiante
+- V41.2.20 B08 Publicada, cualquiera con sesión ve todas sus imágenes
+- V41.3.1 23.3 A41-008 El docente asignado no ve ni puede publicar el borrador de Administración
+- V41.3.2 B11 Publicada, el docente responsable la recibe en su gestión
+- V41.3.3 B11 A41-009 El responsable asignado no cambia el contenido material
+- V41.3.4 B11 Pero sí opera: cierra y reabre inscripciones
+- V41.3.5 B11 No la cancela ni la reenvía a revisión (la creó una autoridad)
+- V41.3.6 B12 El borrador del docente no lo ve Dirección (ni gestión, ni bandeja, ni por URL)
+- V41.3.7 B12 A41-008 Enviada, está en la bandeja de Dirección y no en su gestión («no es suya»)
+- V41.3.8 23.4 Aprobada: Dirección la gestiona, el autor sigue siendo el docente y él ya no edita el contenido
+- V41.3.9 B13 Los candidatos docentes traen sus semestres
+- V41.3.10 B13 Semestres 3.º y 5.º con docentes que los cubren: se publica
+- V41.3.11 B13 Un semestre que ningún docente cubre (7.º) se rechaza nombrándolo
+- V41.3.12 B13 «Toda la carrera» con un docente que no la cubre se rechaza
+- V41.3.13 B13 Con Dirección entre los responsables, toda la carrera es válida
+- V41.3.14 B13 Como borrador se guarda; se valida al publicar
+- V41.3.15 23.5 Publicar una actividad nueva con inicio ayer se rechaza en el campo de fecha
+- V41.3.16 23.5 El borrador con fecha pasada se guarda, pero no se publica sin corregirla
+- V41.3.17 23.5 Un borrador sin fecha se guarda
+- V41.3.18 B14 Reabrir una actividad que ya empezó se niega y pide corregir la fecha
+- V41.3.19 B15 Reabrir con el cupo completo se niega y pide ampliarlo
+- V41.3.20 B15 Ampliado el cupo, se reabre
+- V41.3.21 B16 Duplicar una finalizada crea un borrador nuevo sin fechas ni participantes; la original no cambia
+- V41.3.22 B16 La copia conserva áreas y habilidades
+- V41.4.1 Durante el evento y sin constancia, el responsable corrige un error propio
+- V41.4.2 B18 Sin constancia automática (V5 §7), durante el evento el responsable aún corrige su error
+- V41.4.3 B19 La asistencia no se cierra antes de que termine la actividad
+- V41.4.4 B17 23.5 Terminada la actividad, el responsable registra una participación pendiente
+- V41.4.5 B18 (V7.1 §6.1) Tras FINISHED y con la lista abierta, el responsable todavía corrige; consolida el cierre
+- V41.4.6 B19 El responsable cierra la asistencia (Administración no: es operación del responsable)
+- V41.4.7 B19 Con el acta cerrada ya no se registra asistencia ordinaria
+- V41.4.8 B19 El historial se preserva tras cerrar
+- V41.4.9 B18 La corrección excepcional es de Dirección o Administración y exige un motivo
+- V41.4.10 B18 Dirección corrige aunque el acta esté cerrada
+- V41.4.11 La constancia de esa participación deja de estar vigente
+- V41.4.12 Los puntos se revierten con un movimiento auditable (no se borran)
+- V41.4.13 La corrección queda en la auditoría con antes, después y motivo
+- V41.4.14 Volver a confirmar restituye los puntos una sola vez
+- V41.4.15 En una actividad cancelada no se registra asistencia
+- V41.4.16 Un estudiante nunca confirma su propia asistencia
+- V41.5.1 B20 A41-014 «123456» como título, «!!!!» como quién publica y una URL inválida se rechazan, cada uno en su campo
+- V41.5.2 B20 La misma regla al editar
+- V41.5.3 B21 Una URL que ya está en el catálogo se sigue rechazando
+- V41.5.4 V5 D06 El docente solo propone para sus semestres (403)
+- V41.5.5 A41-014 El docente propone un recurso y queda pendiente de Dirección
+- V41.5.6 Pendiente, no aparece en la Biblioteca
+- V41.5.7 Otro docente no edita la propuesta ajena
+- V41.5.8 §9.4 Está en la bandeja de Dirección (y el docente no ve la bandeja)
+- V41.5.9 Observar exige explicar qué corregir
+- V41.5.10 Corregida, vuelve a la bandeja
+- V41.5.11 Dirección la aprueba
+- V41.5.12 Aprobada, la ve el estudiante de su semestre (3.º) y no el de otro (5.º)
+- V41.5.13 Aprobada, el docente ya no la cambia: los ajustes los hace Dirección
+- V41.5.14 El docente no retira recursos del catálogo
+- V41.5.15 B23 «Para ti» trae un recurso del área que le interesa, con el motivo
+- V41.5.16 B23 Y uno de una tecnología que quiere mejorar, diciéndolo así
+- V41.5.17 B23 Un recurso sin relación con lo declarado no aparece en «Para ti»
+- V41.5.18 B22 Guardar un recurso como favorito no lo vuelve «para ti» (no es señal del recomendador)
+- V41.6.1 B25 A41-015 Los motivos distinguen «Coincide con tus intereses» y «Coincide con lo que quieres mejorar»
+- V41.6.2 V6 §9.2 «Me interesa» en otra actividad del área ya no cambia el puntaje (sustituye B24)
+- V41.6.3 La actividad marcada no se recomienda a sí misma por esa señal
+- V41.6.4 B24 Quitar «Me interesa» quita la señal (reversible)
+- V41.6.5 B24 «Me interesa» no reescribe lo declarado en el perfil
+- V41.6.6 A.9 «Guardar» una recomendación no cambia el puntaje de lo parecido
+- V41.6.7 V6 §9.1 El reparto publicado ya no nombra «Me interesa» ni «Guardar» y dice que no cambian el orden
+- V41.6.8 §8 Nadie llega a 100 por una sola coincidencia
+- V41.7.1 A41-017 Ya no se crean retos ni recompensas (410); lo histórico se sigue consultando
+- V41.7.2 §9.2 Puntos escritos a mano en la actividad se rechazan, con el error en su campo
+- V41.7.3 El docente ve solo criterios vigentes elegibles (participación o proyecto), sin extras de temporada
+- V41.7.4 §9.3 Al elegir un criterio, los puntos son los del criterio
+- V41.7.5 §9.2 Un criterio con otros puntos que los suyos se rechaza
+- V41.7.6 §9.3 Un extra de temporada exige vigencia, y que termine después de empezar
+- V41.7.7 §9.1 Dirección crea un extra de temporada; un estudiante no crea criterios
+- V41.7.8 §9.3 El extra vigente suma una vez, aparte, en el área de la actividad
+- V41.7.9 §9.6 Recalcular no vuelve a dar el extra (una recompensa por hecho)
+- V41.7.10 §9.3 Un proyecto solo declarado no se propone
+- V41.7.11 §9.3 El estudiante no se premia; otro docente fuera de alcance no propone; motivo y criterio válidos
+- V41.7.12 §9.6 La propuesta queda pendiente y no se duplica
+- V41.7.13 §9.4 Dirección ve proyecto, estudiante, respaldo y motivo; otro docente no ve propuestas ajenas
+- V41.7.14 §9.3 El docente no aprueba lo suyo; rechazar exige motivo
+- V41.7.15 §9.3 Al aprobar, los puntos del criterio entran al historial con su origen
+- V41.7.16 §9.6 Una propuesta decidida no se vuelve a decidir ni a proponer
+- V41.7.17 Propuesta y decisión quedan en la auditoría
+- V41.7.18 §9.5 El docente ve los puntos de sus semestres; otro docente no; el estudiante no ve la tabla
+- V41.7.19 §9.5 Consultar puntos de otros queda auditado
+- V41.7.20 A41-027 El estudiante ve su saldo, igual a la suma de su historial
+- V41.8.1 §6.2 V7.1 Fuente oficial individual con titular y código: el resultado queda, pero la revisión de Dirección sigue pendiente (dos ejes)
+- V41.8.2 B29 Un QR/URL que abre el curso general no es AUTO_VERIFIED: queda para revisión
+- V41.8.3 B30 23.9 V7.1 Verificador oficial con otro titular: FLAGGED con su motivo, y el rechazo queda para Dirección
+- V41.8.4 La credencial rechazada no se borra: queda registrada y señalada
+- V41.8.5 B31 V7.1 Proveedor caído: comprobación inconclusa (no falso) y revisión pendiente; página ilegible: revisión, nunca CORROBORATED
+- V41.8.6 §6.3 Huawei/Cisco/Credly no se dan por integrados: se dice y no se verifica solo
+- V41.8.7 §6.3 SSRF: una URL a la red interna se bloquea y nunca verifica
+- V41.8.8 B32 23.9 «Parece genuino» sin fuente externa no verifica; la prueba es obligatoria e independiente del propio enlace
+- V41.8.9 B32 La revisión sin fuente externa queda registrada como INCONCLUSIVE, sin CORROBORATED
+- V41.8.10 §6.2 Con prueba externa independiente: MANUALLY_VERIFIED y CORROBORATED
+- V41.8.11 §6.2 V7.1 D01 Rechazo con contradicción documentada: REJECTED y FLAGGED. Decide Dirección; ni Administración ni el docente
+- V41.8.12 A.8 La auditoría guarda decisión, método, prueba y el rol de quien decidió
+- V41.9.1 B33 23.2 Un borrador individual sin repositorio se guarda
+- V41.9.2 B33 §10.3 Título, descripción y repositorio del borrador se editan y quedan guardados
+- V41.9.3 B33 23.2 Publicar está bloqueado con una lista de verificación explicable
+- V41.9.4 §10.2 Dos áreas y tecnología solo de una: la lista nombra el área sin tecnología
+- V41.9.5 §10.2 El borrador se sigue guardando incompleto: la regla solo bloquea al activar
+- V41.9.6 §10.2 Con una tecnología por área, ese requisito se cumple
+- V41.9.7 §10.2 Cumplida la lista, se activa; activar no lo vuelve CORROBORATED por sí solo
+- V41.9.8 §10.3 Un proyecto activo se puede editar (título)
+- V41.9.9 §10.2 Activo, no puede quedar un área sin tecnología
+- V41.9.10 §10.3 Quitar una tecnología que un integrante confirmó le pide reconfirmar, y queda en la bitácora
+- V41.9.11 §10.3 Sin downgrade destructivo: el proyecto sigue activo mientras reconfirma
+- V41.9.12 §10.3 Cambiar el repositorio vuelve a comprobarlo (lo detectado antes no respalda al nuevo)
+- V41.9.13 B40 Un integrante no edita el proyecto del responsable
+- V41.10.1 B34 §11.2 FastAPI aparece como sugerencia con su procedencia (requirements.txt); nada se agrega solo
+- V41.10.2 §11.3 Aceptarla la vuelve SU afirmación con área y procedencia, sin CORROBORATED por un clic
+- V41.10.3 §11.2 Una sugerencia descartada no se vuelve a proponer
+- V41.10.4 §11.4 «Tecnología no catalogada» se pide a Administración, una vez, y no se crea sola
+- V41.10.5 §11.4 Administración ve el pedido y decide; rechazar exige motivo; el estudiante no administra pedidos
+- V41.10.6 §12 23.7 Repositorio + manifiesto + captura: SUPPORTED, no CORROBORATED (readiness ≠ corroborado), con la razón
+- V41.10.7 §12 Señal técnica + otra persona que confirmó su contribución: CORROBORATED
+- V41.10.8 §11.2 Una URL con /tree/rama se guarda como la raíz del repositorio
+- V41.10.9 B35 23.6 Repo público ajeno: se ven las señales, pero no se le atribuyen (SUPPORTED, con la razón)
+- V41.10.10 §11.1 404 y límite de consultas se diagnostican sin concluir «privado» ni «falso»
+- V41.10.11 §12 Administración obtiene el informe antes/después sin aplicar; el estudiante no puede
+- V41.11.1 23.8 Excluir a un integrante del equipo exige un motivo
+- V41.11.2 Solo se excluye a integrantes de ese equipo
+- V41.11.3 B36 23.8 De 4, se invita a los 2 candidatos que quedan (sin el responsable ni el excluido)
+- V41.11.4 B36 El excluido sigue en el equipo original
+- V41.11.5 §13 El historial guarda quién excluyó, a quién y por qué
+- V41.11.6 §13 Aviso respetuoso al excluido: su equipo no cambia y no se le expone el motivo como acusación
+- V41.11.7 B37 El creador no confirma por los demás: la contribución de cada uno sigue pendiente
+- V41.11.8 §13 Si uno discrepa, la activación queda bloqueada (no se vota por mayoría)
+- V41.11.9 B36 Excluir a un integrante que viene del equipo exige motivo y no lo saca del equipo
+- V41.11.10 B37 Resuelta la discrepancia con una exclusión justificada, se activa con quienes confirmaron
+- V41.11.11 B40 Un integrante no excluye a otros
+- V41.12.1 §14 Un borrador no aparece en el perfil público aunque ya tenga visibilidad «perfil»
+- V41.12.2 §14 Activo con «perfil» sí aparece; un activo privado no
+- V41.12.3 §14 «Público por enlace» se abre sin sesión cuando está activo; un borrador con enlace no se ve
+- V41.12.4 §16 El resumen público no expone correo, código universitario ni identificadores internos
+- V41.12.5 B40 Sin sesión: 401; otro estudiante no abre un proyecto privado
+- V41.13.1 A41-029 Un proyecto SUPPORTED (solo con captura) no se ofrece al currículo verificado
+- V41.13.2 B38 Y pedirlo por id se rechaza: el currículo no afirma lo que no está corroborado
+- V41.13.3 A41-028 Ni un proyecto SUPPORTED ni un interés declarado suman afinidad
+- V41.13.4 §17.2 La trayectoria muestra el proyecto con su nivel real y no mezcla puntos con respaldo
+
+### `scripts/e2e-v5.mjs` — 135 casos
+
+> Cierre V5 — verificación del contrato contra la API en marcha.
+
+- V5.1.1 A01 Alta con primer apellido y sin el segundo
+- V5.1.2 A01 Sin primer apellido no se crea la cuenta (error en su campo)
+- V5.1.3 Los dos apellidos componen el apellido que se muestra
+- V5.1.4 A02 «Pérez García» se conserva y queda por separar (no se asigna como dos apellidos)
+- V5.1.5 A05 Administración lo separa explícitamente; el apellido mostrado no cambia
+- V5.1.6 A03 Plantilla nueva: el padrón crea la cuenta con sus dos apellidos
+- V5.1.7 A03 Plantilla anterior: sin desplazar columnas y con el apellido compuesto por separar
+- V5.2.1 B04 Elegir «ahora» al minuto se publica aunque ya pasaron unos segundos
+- V5.2.2 B05 Un evento que empezó hace horas no se publica como futuro
+- V5.2.3 B02 Externa presencial con lugar «1234» se rechaza en su campo
+- V5.2.4 B02 Externa presencial sin lugar tampoco se publica
+- V5.2.5 B03 Externa virtual sin ningún enlace se rechaza
+- V5.2.6 B03 Externa virtual con el enlace oficial del proveedor se publica
+- V5.2.7 B07 Otra persona no borra mi borrador
+- V5.2.8 B07 El borrador propio sin historia se borra
+- V5.2.9 B07 Queda la huella en la auditoría
+- V5.2.10 B07 Una publicada no se borra: se cancela
+- V5.2.11 B06 Duplicar una terminada da un borrador nuevo sin participantes
+- V5.2.12 B07 La copia (borrador sin historia) sí se puede borrar
+- V5.2.13 B10 Una charla general se publica con un área y sin tecnologías
+- V5.3.1 V5-01 El docente consulta la oferta por páginas (con total)
+- V5.3.2 B08 En la consulta del docente no aparecen borradores ajenos
+- V5.3.3 Cada tarjeta dice si es favorita de quien consulta
+- V5.3.4 V5-02 El estudiante filtra por responsable (y no ve borradores)
+- V5.3.5 V5-02 El buscador de responsables da nombre y rol, sin correo
+- V5.3.6 V5-01 Marcar favorita es idempotente y el filtro «Solo favoritas» la trae
+- V5.3.7 §14.1 Un favorito no es una inscripción ni reserva lugar
+- V5.3.8 No se marca como favorito un borrador que no se puede ver
+- V5.3.9 Quitarla la saca de favoritas
+- V5.10.1 F03 PyMongo sugiere MongoDB con su procedencia (señal del repositorio, no un servidor ni una persona)
+- V5.10.2 F04 Aceptar Python lo muestra enseguida como declarada y detectada, y deja de sugerirse
+- V5.11.1 F07 Registrar un alias exige confirmar que es la misma tecnología (FastAPI usa Python, no es Python)
+- V5.11.2 F08/F09 La tecnología nueva aparece en el catálogo con su área, y Python no gana un alias falso
+- V5.11.3 Decidir dos veces el mismo pedido no lo cambia (idempotente)
+- V5.11.4 F09 El aviso dice lo que pasó de verdad
+- V5.11.5 Un alias confirmado se agrega a la tecnología existente sin crear otra
+- V5.12.1 G01 Una tecnología que el proyecto no tiene se rechaza, nombrándola
+- V5.12.2 G04 Varios roles (Responsable + Base de Datos); el primero queda como principal
+- V5.12.3 Un rol fuera del catálogo controlado se rechaza
+- V5.12.4 G05 El rol no bloquea una tecnología del proyecto que de verdad usó
+- V5.6.1 D01 Con enlace y sin archivo: se publica
+- V5.6.2 D02 Con archivo y sin enlace: se publica
+- V5.6.3 D02 En la Biblioteca se abre el material con la sesión; los bytes vienen del almacenamiento, no de PostgreSQL
+- V5.6.4 D02 El recurso guarda solo la referencia y el nombre del archivo
+- V5.6.5 El material no se abre por ruta pública, sin sesión
+- V5.6.6 D03 Sin enlace ni archivo: error en el campo
+- V5.6.7 D03 Al editar tampoco se puede dejar sin enlace ni archivo
+- V5.6.8 D04 Un video no se sube (se usa su enlace)
+- V5.6.9 No se publica como material un archivo que subió otra persona
+- V5.6.10 D05 Dirección elige 3.º y 5.º: solo esos estudiantes lo ven
+- V5.6.11 D05 Y puede pasarlo a toda la carrera después
+- V5.6.12 D06 Un docente de 2.º no publica para 8.º (403)
+- V5.6.13 El archivo de una propuesta que Dirección no aprobó no lo abre un estudiante
+- V5.6.14 §8 Un curso libre se rotula «Curso de autoaprendizaje (sin acreditación automática)»
+- V5.6.15 D07 Guardar en favoritos y abrir el material no da puntos ni afinidad
+- V5.7.1 E01 Sin excepción, el recurso del docente queda pendiente y va a la bandeja
+- V5.7.2 §10.2 Solo Dirección concede: Administración y el propio docente no
+- V5.7.3 §9.2 Las actividades siguen con revisión obligatoria: no se concede excepción
+- V5.7.4 E08 La sociedad científica no recibe ni hereda excepciones docentes
+- V5.7.5 La excepción exige un motivo, en su campo
+- V5.7.6 Dirección concede autonomía en recursos (con quién y cuándo); no se duplica
+- V5.7.7 E02 Con la excepción publica directo: llega a la Biblioteca y no a la bandeja; puntos sigue con revisión
+- V5.7.8 §9.3 Dirección ve la acción directa en su historial, auditada con actor y excepción
+- V5.7.9 Ajusta lo que publicó con su autonomía sin volver a la bandeja
+- V5.7.10 E02 Con autonomía en puntos, el docente otorga directo: entran una vez y no van a la bandeja
+- V5.7.11 E06 Otorgar puntos no cambia el respaldo del proyecto
+- V5.7.12 E03 Al revocar, lo nuevo vuelve a revisión; lo ya publicado se conserva y la revocación queda registrada
+- V5.7.13 E03 Sin la excepción, ajustar lo publicado vuelve a pasar por Dirección
+- V5.7.14 Una excepción revocada no se revoca dos veces
+- V5.7.15 E04 Dirección filtra el historial por docente (recursos y puntos, con estudiante); un estudiante no lo ve
+- V5.8.1 §10 Un criterio nuevo solo usa las tres familias: «colaboración aceptada» está retirada; «recurso completado» sí
+- V5.8.2 El docente ve los criterios vigentes de recurso completado
+- V5.8.3 E05 Confirmar dos veces la misma asistencia da un solo evento de puntos
+- V5.8.4 §10.3 El evento dice quién confirmó la asistencia, con qué criterio y que está aplicado
+- V5.8.5 §8.3 El recurso lleva un criterio opcional, y solo de «recurso completado»
+- V5.8.6 E07 Guardar en favoritos y descargar el recurso no lo da por completado
+- V5.8.7 D08 Solo un docente con el estudiante en su alcance, con sustento y sobre un recurso con criterio
+- V5.8.8 D08 Sin autonomía, el docente propone: queda pendiente y figura como «pendiente» en el historial
+- V5.8.9 §10.3 Aprobado: suma una vez, y el historial dice criterio, recurso, quién dio fe y quién aprobó
+- V5.8.10 §10.3 El mismo recurso no se premia dos veces al mismo estudiante
+- V5.8.11 §10.3 El docente ve el historial de su alcance; otro docente y el propio estudiante no (sin ranking)
+- V5.8.12 §10 Al estudiante se le explican solo las tres familias que dan puntos
+- V5.9.1 F01 Sin repositorio, el borrador se guarda igual
+- V5.9.2 F02/F03 Analizar un repositorio público sugiere tecnologías del catálogo con su fuente (PyMongo → MongoDB)
+- V5.9.3 F12 Analizar no guarda nada ni agrega tecnologías por su cuenta
+- V5.9.4 F05 Volver a analizar el mismo repositorio no duplica sugerencias
+- V5.9.5 §11.1 Lo que el estudiante aceptó del análisis queda con su procedencia («sugerida: …»)
+- V5.9.6 Enlace inválido en su campo; otro proveedor, privado o inexistente se explican sin inventar; solo estudiantes
+- V5.9.7 F06 Con la cuota de GitHub agotada el análisis es INCONCLUSIVE y no se borra nada de lo declarado
+- V5.13.1 G07 Un estudiante ve solo los activos en la comunidad o con enlace: ni borradores, ni privados, ni los de docentes
+- V5.13.2 G07 El docente de su alcance ve además los visibles a docentes; otro docente no
+- V5.13.3 G09 La galería no expone correos ni evidencias; 6 por página
+- V5.13.4 G08 La primera imagen queda como portada
+- V5.13.5 G08 Solo PNG/JPG/WEBP subidas por el dueño; otra persona no agrega imágenes
+- V5.13.6 G08 Hasta cinco imágenes: la sexta se rechaza
+- V5.13.7 Una sola portada; mover cambia el orden
+- V5.13.8 Al quitar la portada, la primera pasa a serlo y el orden se compacta
+- V5.13.9 G08 La portada de un proyecto de la comunidad la abre cualquiera con sesión; la de uno privado o en borrador, solo su dueño
+- V5.13.10 Los filtros por tecnología se aplican
+- V5.14.1 H08 La contribución de una actividad enlaza a esa actividad, en la vista del docente
+- V5.14.2 H08 La de un proyecto visible a docentes enlaza al proyecto
+- V5.14.3 H08 Ni puntos, ni recursos, ni roles aparecen como fuente de afinidad
+- V5.14.4 Al estudiante, el mismo enlace lo lleva a su vista
+- V5.14.5 Un docente sin el estudiante en su alcance no ve el desglose ni sus fuentes
+- V5.14.6 El proyecto muestra sus puntos con el criterio, quién los otorgó y quién los aprobó
+- V5.14.7 Un docente fuera de alcance no ve los puntos del proyecto
+- V5.15.1 ND-02 §15.2 El resumen trae un aviso: participaciones como registro del responsable y credenciales informadas, no certificadas (con el aviso de V6 §10.4)
+- V5.15.2 La vista previa lleva el mismo aviso
+- V5.15.3 H04 El PDF lleva el aviso de fuentes y el descargo
+- V5.4.18 C07 A los 5 días del fin, el responsable todavía registra la asistencia
+- V5.4.19 C07 Pasados los 7 días, el responsable ya no la registra por la vía ordinaria
+- V5.4.20 C07 Vencida la ventana, la corrige Dirección con un motivo (el docente no; sin motivo tampoco)
+- V5.4.21 C07 La corrección queda en la auditoría con su motivo
+- V5.4.1 C06 Abierta y sin cupo: quien se inscribe queda admitido al instante
+- V5.4.2 C06 Admitido no es haber asistido: no entra al currículo
+- V5.4.3 C01 Con cupo y por aprobación, cada solicitud queda pendiente (no ocupa plaza ni es asistencia)
+- V5.4.4 C03 La asistencia no se registra antes de que empiece el evento
+- V5.4.5 C05 Cupo 1 con dos admisiones simultáneas: una entra y la otra recibe «cupo completo»
+- V5.4.6 C05 En la base hay exactamente una plaza ocupada
+- V5.4.7 C08 No admitir sin motivo se rechaza en su campo
+- V5.4.8 C08 La solicitud queda «No admitida» con su motivo (no «Ausente»)
+- V5.4.9 C08 El estudiante recibe el aviso con el motivo
+- V5.4.10 C08 Una solicitud no admitida no se reenvía sola
+- V5.4.11 §6 Sin admisión no hay asistencia, aunque el evento ya empezó
+- V5.4.12 C03 Con el evento empezado, el responsable registra la asistencia del admitido
+- V5.4.13 §6 Registrada la asistencia, la admisión ya no se cambia por la vía ordinaria
+- V5.4.14 C04 El responsable marca la ausencia de un admitido
+- V5.4.15 §14.1 «Me interesa» no es una solicitud: no se admite ni reserva cupo
+- V5.4.16 §6 Darse de baja de una plaza admitida la libera para otro
+- V5.4.17 El estado final del asistente se conserva
+- V5.5.1 §1.2 Una actividad nueva ya no puede prometer una constancia de Afinia (error en su campo)
+- V5.5.2 H02 Registrar la asistencia no genera ninguna constancia
+- V5.5.3 §7.2 Dirección tampoco emite constancias nuevas desde Afinia
+- V5.5.4 H01 La trayectoria la presenta como registro del responsable, no como certificado
+- V5.5.5 H04 El PDF dice que es un borrador informativo, con su fecha y el aviso de que no es oficial
+
+### `scripts/e2e-v6-web.mjs` — 63 casos
+
+> Cierre V6 — lo que la persona ve en la web, con un navegador real.
+
+- V6W.2.1 Caso B Al editar, cada docente muestra solo sus semestres y su asignación guardada
+- V6W.2.2 §3.4 Con solo docentes, «Toda la carrera» no se puede marcar (no se finge cobertura)
+- V6W.2.3 El público final es la suma de lo asignado (solo lectura)
+- V6W.2.4 ACT-02 Quitar a María avisa que 5.º–8.º quedan sin responsable
+- V6W.2.5 Regla 5 En una publicada se pide confirmar antes de dejar fuera 5.º–8.º
+- V6W.2.6 Cancelar no guarda nada
+- V6W.2.6b Confirmado, se guarda lo que muestra el formulario: Carlos 1.º–3.º, María 5.º–8.º
+- V6W.2.7 Caso A Al elegir a Carlos se ofrecen solo 1.º–4.º (como Área → Tecnologías)
+- V6W.2.8 Caso E Con Dirección se puede elegir «Toda la carrera» y Dirección atiende todo el público
+- V6W.2.9 Con «Semestres específicos» = 2.º, Carlos solo puede atender el 2.º
+- V6W.2.10 Sin errores de JavaScript en la página
+- V6W.3.1 §3.6 En «Mis actividades» hay «Ver detalles» y no «Editar» en la actividad ajena
+- V6W.3.2 El detalle dice su semestre asignado, cupo, admisión y modalidad
+- V6W.3.3 Es de solo lectura (sin campos editables)
+- V6W.3.4 Se cierra con Escape (modal accesible)
+- V6W.3.5 Sin errores de JavaScript en la página
+- V6W.4.1 V6-ACT-03 El formulario de Externas tiene el selector de Admisión
+- V6W.4.2 En una externa se explica que la plaza la confirma el proveedor
+- V6W.4.3 Abierta con cupo: «por orden de solicitud hasta llenar el cupo»
+- V6W.4.4 Por aprobación: las solicitudes quedan pendientes
+- V6W.4.5 Sin errores de JavaScript en el formulario
+- V6W.4.6 La tarjeta dice «20 de 20 plazas libres · Admisión abierta, por orden de solicitud»
+- V6W.4.7 Sin errores de JavaScript en la oferta del estudiante
+- V6W.5.1 §4.4 Abrir el formulario y salir sin cambios no pregunta nada
+- V6W.5.2 Con cambios, el menú pregunta con el diálogo propio: «Continuar editando» / «Descartar cambios y salir»
+- V6W.5.3 «Continuar editando» se queda en el formulario con lo escrito
+- V6W.5.4 Cambiar de pestaña con cambios pregunta
+- V6W.5.5 «Descartar cambios y salir» cambia de pestaña
+- V6W.5.6 Tras descartar, el formulario vuelve vacío (no rehidrata lo descartado)
+- V6W.5.7 Sin errores de JavaScript
+- V6W.5.8 §5.1 Áreas: la dada de baja no aparece en «Vigentes»; «Dadas de baja» la trae (V7.1 §4.1)
+- V6W.5.9 Categorías: igual, vigentes por omisión
+- V6W.5.11 §5.2 «Apellidos por separar» se muestra solo si hay (hay …)
+- V6W.5.10 Usuarios: la suspendida no está en «Activas»; está en «Suspendidas» (V7.1 §4.1)
+- V6W.5.11b Con una búsqueda sin apellidos por separar, el botón no aparece
+- V6W.5.12 Sin errores de JavaScript en los listados
+- V6W.6.1 V6-USER-02 Estudiante: se escribe la parte local y la vista previa muestra @est.univalle.edu (en minúsculas)
+- V6W.6.2 Docente: el mismo nombre de usuario pasa a @univalle.edu
+- V6W.6.3 Sociedad: no se asume dominio; se escribe el correo completo
+- V6W.6.4 V6-USER-03 El alta del docente guarda el correo de la vista previa y sus semestres (2.º y 4.º)
+- V6W.6.5 Sin errores de JavaScript
+- V6W.7.1 V6-PROJ-01 El formulario avisa del rol anterior y lo marca con su equivalente del catálogo (Backend)
+- V6W.7.2 PRO-03 «Confirmar mi contribución» responde 200 (ya no 400 VALIDATION_ERROR) y queda Backend
+- V6W.7.3 Sin errores de JavaScript
+- V6W.11.1 V6-PROFILE-01 Colaboración ya no repite «Mi enlace y QR»: Contactos y Equipos
+- V6W.11.2 §8.1 El marcador antiguo lleva a Mi perfil → Visibilidad
+- V6W.11.3 §8.2 En Visibilidad están el QR y «Así verán mi perfil», sin la descripción que no publicó
+- V6W.11.4 Al publicarla, la vista previa la muestra: es la misma respuesta pública
+- V6W.11.5 Sin errores de JavaScript
+- V6W.12.1 V6-REC-01 Las pestañas son Para ti, Todas, Inscritas, Guardadas e Historial (sin «Interesadas»)
+- V6W.12.2 «Para ti» no ofrece «No me interesa» ni «Más sugerencias» y no muestra puntos
+- V6W.12.3 Las tarjetas ya no tienen «Me interesa»; queda «Guardar»
+- V6W.12.4 V6-REC-02 «Más sugerencias» lleva a Actividades → Para ti
+- V6W.12.5 Sin errores de JavaScript
+- V6W.13.1 CONTACT En Contactos se busca por nombre y se ofrece «Solicitar contacto» (sin correos)
+- V6W.13.2 TEAM-01 Equipos tiene su sección «Para ti»
+- V6W.13.3 Sin errores de JavaScript
+- V6W.15.1 HIST-02 Trayectoria, proyectos y credenciales explican «Con respaldo» igual (y que no es un certificado)
+- V6W.15.2 V6-CERT-02 La pestaña se llama «Certificados institucionales recibidos»
+- V6W.15.3 Sin errores de JavaScript
+- V6W.16.1 El menú de Administración ya no tiene «Correo (configuración técnica)»
+- V6W.16.2 Administración la abre escribiendo la ruta
+- V6W.16.3 Un estudiante que escribe la ruta no llega a la pantalla
+
+### `scripts/e2e-v6.mjs` — 98 casos
+
+> Cierre V6 — verificación del contrato contra la API en marcha.
+
+- V6.1.1 Caso B Carlos + María cubren 1..8; cada uno queda asignado solo a lo suyo
+- V6.1.2 ACT-02 Quitar a María de una publicada 1..8 se rechaza nombrando 5.º–8.º, sin guardar a medias
+- V6.1.3 ACT-03 Si dos cubren el 4.º, quitar a uno conserva el 4.º
+- V6.1.4 ACT-05 Agregar el 8.º a una actividad que solo cubre Carlos se rechaza
+- V6.1.5 Agregar un semestre que Carlos sí cubre se le asigna
+- V6.1.6 Caso F Asignar a Carlos el 8.º por API es 403 estable (RESPONSIBLE_SCOPE_EXCEEDED), también en borrador
+- V6.1.7 No se asigna un semestre que no está en la audiencia
+- V6.1.8 ACT-04 Con Dirección la audiencia puede ser 1..8, y Carlos sigue asignado solo a 1..4
+- V6.1.9 §3.4 La asignación por responsable se guarda tal cual y editar la recupera
+- V6.1.10 Regla 9 Cada responsable ve solo a los inscritos de sus semestres
+- V6.1.11 ADM-06 Carlos no confirma a un estudiante de 6.º (403); al de 3.º sí
+- V6.1.12 Dirección, como responsable, no tiene ese límite
+- V6.1.13 §3.4 «Toda la carrera» con solo docentes no se publica (no se finge cobertura)
+- V6.1.14 ACT-01 El docente creador queda asignado a su audiencia y no agrega el 8.º (403)
+- V6.1.15 La creación registra en la auditoría quién cubre qué
+- V6.3.1 V6-SCOPE-02 Carlos duplica: nuevo borrador suyo, solo con sus semestres (1.º–4.º)
+- V6.3.2 La copia avisa qué semestres se quitaron
+- V6.3.3 Sin inscripciones ni aprobación de la original; responsable = quien duplica (sin María)
+- V6.3.4 Dirección duplica y conserva la audiencia (sin aviso)
+- V6.3.5 §3.5 Sin semestres en común: borrador sin semestres y mensaje para completarlos (no 400/403)
+- V6.3.6 Sin elegir semestres no se envía a revisión (no sería «toda la carrera» de un docente)
+- V6.3.7 Elegidos sus semestres, se envía a revisión
+- V6.3.8 La duplicación y su aviso quedan en la auditoría
+- V6.3.9 §3.6 El responsable ve el detalle con su semestre asignado y sigue sin poder editar (403)
+- V6.4.1 ADM-01 Sin límite y abierta: admitida al instante, no «presente»
+- V6.4.2 Sin límite y por aprobación: queda pendiente
+- V6.4.3 ADM-02 Cupo 2 y abierta con 3 solicitudes simultáneas: 2 admitidas por orden, 1 «cupo agotado», sin sobrerreserva
+- V6.4.4 El aviso explica la regla usada para el cupo
+- V6.4.5 El estudiante ve «0 de 2 plazas» y que la admisión es abierta
+- V6.4.6 Al liberarse una plaza, la siguiente solicitud la toma por orden
+- V6.4.7 Con límite y por aprobación: pendientes; el responsable admite hasta el cupo y no más
+- V6.4.8 §4.2 Ninguna admisión cuenta como asistencia en la trayectoria
+- V6.4.9 V6-ACT-03 Una externa guarda cupo y admisión; su plaza la confirma el proveedor (nunca automática)
+- V6.6.1 V6-USER-03 Al crear un docente se guardan los semestres que dicta (ordenados)
+- V6.6.2 El alta registra en la auditoría los semestres asignados
+- V6.6.3 Un docente sin carga se crea igual, sin ningún semestre (pendiente de configuración)
+- V6.6.4 Los semestres que dicta solo valen para un docente (400 en su campo)
+- V6.6.5 Un semestre fuera de 1..8 se rechaza
+- V6.6.6 §5.4 Un correo repetido se rechaza (409) y no crea otra cuenta
+- V6.7.1 PRO-01 Reproducción: reenviar el rol libre «Desarrollador Backend» era el 400 VALIDATION_ERROR (error en el campo roles)
+- V6.7.2 PRO-02 La API entrega el rol traducido al catálogo (Backend) y avisa del anterior
+- V6.7.3 PRO-03 Con lo que muestra el formulario, Luis guarda su contribución (2xx)
+- V6.7.4 A Ana: Backend + Responsable con dos tecnologías, persistido
+- V6.7.5 B/C Luis conserva la suya (también con la misma tecnología que Ana): no son exclusivas
+- V6.7.6 E Una tecnología que el proyecto no tiene se rechaza
+- V6.7.7 F Intentar escribir la contribución de otra integrante se rechaza y no la toca
+- V6.7.8 G Con la invitación pendiente no se confirma contribución
+- V6.7.9 PRO-04 Aceptar una invitación con rol libre anterior deja el rol del catálogo (Tester → QA)
+- V6.7.10 H Al recargar, roles y tecnologías son los guardados
+- V6.7.11a El proyecto con las tres contribuciones confirmadas se activa
+- V6.7.11 D Quitar del proyecto una tecnología que Luis confirmó le pide reconfirmar (con aviso)
+- V6.8.1 PRO-06 Con solo imágenes de galería no se activa: falta evidencia o demo
+- V6.8.2 PRO-05 V6-PROJ-03 La captura del proyecto queda registrada sin OCR ni extracción: «declarada», sin texto leído
+- V6.8.3 PRO-07 Con evidencia privada se activa; la demo es opcional
+- V6.8.4 PRO-08 Con una demo accesible se activa sin captura privada
+- V6.9.1 V6-PROJ-06 La imagen de evidencia llega con Content-Type image/png y en línea (ya no como archivo sin tipo)
+- V6.9.2 Con nosniff y CSP sandbox: el navegador no la reinterpreta ni ejecuta nada
+- V6.9.3 Otro estudiante no la obtiene (403/404) y sin sesión tampoco (401)
+- V6.9.4 V6-PROJ-05 Una demo http:// o con usuario y contraseña se rechaza en su campo; https:// se acepta
+- V6.9.5 §7.6 El sexto archivo de evidencia se rechaza (máximo 5)
+- V6.9.6 §7.6 Hasta 8 enlaces de evidencia; el noveno se rechaza
+- V6.10.1 V6-PROJ-07 Sin aceptar, la integrante no aparece por nombre en la galería
+- V6.10.2 Al aceptar, la galería muestra su nombre y sus roles confirmados (no solo «1 integrante»)
+- V6.10.3 Quien no integra el proyecto no decide sobre nombres ajenos (403)
+- V6.10.4 Retirar el permiso la quita de la galería al instante
+- V6.10.5 §7.5 La tarjeta de la galería no expone el repositorio
+- V6.10.6 §7.5 El enlace público tampoco entrega el repositorio
+- V6.11.1 V6-PROFILE-02 El estudiante sube su foto y la ve (PNG, con su tipo)
+- V6.11.2 No vale como foto un archivo de otra persona ni un PDF
+- V6.11.3 §8.3 Por omisión la foto no es pública: ni figura en el perfil compartido ni se sirve (404)
+- V6.11.4 Con «Mi foto» activa, el perfil compartido la muestra (sin sesión, sin caché)
+- V6.11.5 Con el perfil compartido desactivado, la foto deja de servirse (no hay atajo por URL)
+- V6.11.6 Quitar la foto vuelve al avatar en todas partes
+- V6.12.1 §9.5 Solo interés, solo mejora e interés + mejora se explican con palabras distintas
+- V6.12.2 §9.2 El interés pesa más que la mejora, y ambas juntas más que cada una
+- V6.12.3 §9.3 Los motivos no muestran prioridades, puntos ni certezas
+- V6.12.4 §9.5 Diez clics a «Guardar», un «Me interesa» y un descarte no cambian el puntaje de lo parecido
+- V6.12.5 Ni la afinidad ni lo que cuenta en la trayectoria cambian por esos clics
+- V6.12.6 «Guardadas» lista lo guardado (acceso rápido)
+- V6.12.7 Las reglas publicadas ya no tienen «Me interesa» ni «No me interesa» y dicen qué no cuenta
+- V6.12.8 Las recomendaciones guardan la versión nueva de las reglas (trazable)
+- V6.13.1 CONTACT Solo aparecen quienes aceptaron ser encontrados y tienen perfil compartido; nunca uno mismo
+- V6.13.2 La búsqueda no devuelve correos
+- V6.13.3 Con menos de 3 letras no busca (no sirve para listar la carrera)
+- V6.13.4 Como mucho 10 resultados
+- V6.13.5 Desde la búsqueda se solicita contacto; queda pendiente, no se agrega solo
+- V6.13.6 TEAM-01 «Para ti» muestra la necesidad que encaja, diciendo por qué (área y tecnología que te interesan)
+- V6.13.7 El porqué va en palabras, sin cifras internas
+- V6.13.8 No se sugiere a quien no encaja ni a la dueña de la necesidad
+- V6.13.9 Postular la saca de «Para ti» y no te mete en el equipo: decide la dueña
+- V6.14.1 ADM-08 Confirmar la asistencia no otorga «Primera participación» ni ofrece insignias por asistir
+- V6.14.2 Los puntos de la participación siguen
+- V6.14.3 La participación queda en la trayectoria (historial)
+- V6.14.4 ADM-07 Y no aparece como certificado ni constancia recibida
+- V6.15.1 V6-TRAJ-01 Las secciones separan participaciones (sin documento), proyectos, credenciales externas y certificados institucionales
+- V6.15.2 §10.4 El aviso del resumen es el texto del contrato
+- V6.16.1 §12.1 Estudiante, docente, Dirección y Sociedad reciben 403 en el correo (ver y probar)
+- V6.16.2 Administración consulta el estado sin que se devuelva ninguna contraseña ni secreto
+
+### `scripts/e2e-v7-web.mjs` — 79 casos
+
+> Cierre V7.1 — lo que la persona ve en la web, con un navegador real.
+
+- W7.1.1 Por omisión «Activas»: ni la suspendida ni la pendiente
+- W7.1.2 F01 «Suspendidas» muestra solo la suspendida y queda en la URL junto a la búsqueda
+- W7.1.3 F05 Los dos filtros se conservan al recargar y al volver atrás
+- W7.1.4 F02 «Pendientes de activación» no confunde pendiente con suspendida
+- W7.1.5 F04 10 filas en la página 1, 1 en la 2; al cambiar el filtro vuelve a la página 1
+- W7.1.6 Un enlace con ?status=pending_activation llega con solo las pendientes
+- W7.1.7 F03 Áreas «Dadas de baja» trae la retirada; al cambiar de pestaña el filtro sigue en la URL
+- W7.1.8 Actividades: «Estado de la actividad» y «Revisión» separados, combinados y conservados al recargar
+- W7.1.9 Sin errores de JavaScript
+- W7.2.1 A03 Dirección aprueba en su bandeja: el aviso dice «aprobada y publicada» y queda con inscripciones abiertas
+- W7.2.2 Sin errores de JavaScript en la bandeja de Dirección
+- W7.2.3 A01 Administración ve la propuesta en «En revisión»: marcada solo lectura, sin editar ni cambiar estado; solo «Ver detalles»
+- W7.2.4 Sin errores de JavaScript en la gestión de Administración
+- W7.2.5 A10 Finalizada con la lista abierta: el responsable todavía ve «Marcar ausente» (no «Consolidada»)
+- W7.2.6 Sin errores de JavaScript en la asistencia del docente
+- W7.3.1 C03 Al elegir la oportunidad, nombre, emisor y áreas se muestran en solo lectura; enlace y código van plegados
+- W7.3.2 C06 Sin archivo, el error aparece en el campo y no se envía nada
+- W7.3.3 C01 §5.4 La histórica muestra arriba la revisión pendiente y, desplegadas, sus fases «no aplica» (sin checks ficticios)
+- W7.3.4 Sin errores de JavaScript en «Mis credenciales»
+- W7.3.5 C26 Dirección abre «Certificado modelo» de una oportunidad finalizada: ve el vigente y debe indicar un motivo
+- W7.3.6 Sin errores de JavaScript en la gestión de Dirección
+- W7.3.7 C27 El docente responsable no tiene la acción del certificado modelo
+- W7.4.1 D01 C24 Administración ve la credencial en la bandeja, sin poder decidir (solo lectura)
+- W7.4.2 Sin errores de JavaScript en la bandeja de Administración
+- W7.4.3 §5.3 Dirección ve la pendiente con sus fases y la observa con su motivo
+- W7.4.4 La observada pasa a la pestaña «Observadas»
+- W7.4.5 Sin errores de JavaScript en la bandeja de Dirección
+- W7.4.6 C21 El estudiante ve arriba que fue observada y, en el detalle, qué corregir
+- W7.4.7 Sin errores de JavaScript en «Mis credenciales»
+- W7.5.1 I03 El certificado general sin archivo muestra qué falta (no se fabrica ningún documento)
+- W7.5.2 I05 Lo ya entregado muestra «Entregado» con su fecha, no el botón de entregar
+- W7.5.3 Sin errores de JavaScript en la entrega del responsable
+- W7.5.4 I06 DOC-04 «Ver certificado» abre el PDF con la sesión del estudiante (ya no es un enlace suelto)
+- W7.5.5 Sin errores de JavaScript en los certificados recibidos
+- W7.6.1 V01 V02 La landing no enlaza «Verificar»; un enlace /verificar viejo muestra un aviso neutro, sin datos
+- W7.6.2 V01 Dirección no tiene «Registros verificables» en el menú ni por URL directa
+- W7.6.3 Sin errores de JavaScript
+- W7.6.4 V01 Administración no tiene «Registros verificables» en el menú
+- W7.7.1 P01 PROY-01 La fila «Cada área con al menos una tecnología» aparece en rojo con el área que falta
+- W7.7.2 P11 PROY-07 Las evidencias del proyecto se listan sin el enlace «Abrir»
+- W7.7.3 Sin errores de JavaScript en Proyectos
+- W7.8.1 PERF-05 «Cómo se calcula» explica en palabras qué suma, qué no, cuándo baja y qué significa el tope
+- W7.8.2 PERF-05 Las ponderaciones técnicas quedan en «Detalle técnico», cerrado y después de la explicación
+- W7.8.3 La explicación no muestra prioridades numéricas
+- W7.8.4 Sin errores de JavaScript en Afinidad
+- W7.8.7 PERF-07 El chip de tecnología respaldada dice de dónde viene, en palabras
+- W7.8.5 PERF-08 El docente ve el interés del estudiante como «mucho», sin «prioridad 1»
+- W7.8.6 Sin errores de JavaScript en Estudiantes del docente
+- W7.9.1 B01 «Publicado por» se elige escribiendo el nombre sin tildes y con coma; filtra y cada tarjeta dice quién lo publicó
+- W7.9.2 B01 Sin coincidencias se dice «Nadie con ese nombre.» y no se lista a nadie
+- W7.9.3 B01 Se combina con «Mis favoritos» y «Limpiar» quita el publicador sin cambiar de pestaña
+- W7.9.4 Sin errores de JavaScript en Biblioteca
+- W7.9.5 B02 «Responsable» filtra los proyectos de quien los lleva y «Limpiar» restaura todos los filtros
+- W7.9.6 Sin errores de JavaScript en Proyectos de la carrera
+- W7.10.1 T01/T03 Sin formulario de identificador: «quispe, ana» encuentra a Ána Quíspe y se le solicita contacto
+- W7.10.2 T03 Mi perfil → Visibilidad conserva el QR y el enlace compartible
+- W7.10.3 T04 Desde el perfil abierto por el enlace o QR se solicita contacto; no agrega solo y en el propio perfil no se ofrece
+- W7.10.4 Sin sesión el perfil compartible se ve, pero sin acciones autenticadas
+- W7.10.5 T09 Equipos: «Para ti / Todas / Mis necesidades / Mis equipos», 10 por página
+- W7.10.6 Sin errores de JavaScript en Colaboración y en el perfil compartible
+- W7.11.1 §3 El Inicio muestra las tarjetas con «Detalles» (no «Ir»), «Cuentas por rol» y ya no la tarjeta Correo
+- W7.11.2 H14 «Detalles» se abre con el teclado, el foco queda dentro, no ofrece acciones; Escape cierra y el foco vuelve al botón
+- W7.11.3 H02 «Ir a cuentas sin activar» abre Usuarios filtrado solo a las pendientes de activación
+- W7.11.4 H03 La fila Docente / Sin activar abre su detalle y lleva a Usuarios con el rol y el estado
+- W7.11.5 A11 «Observadas» lleva a la revisión de credenciales en esa pestaña, en solo lectura para Administración
+- W7.11.6 §3.3/H11 Menú con Identidad, Catálogos, Gestión y Seguimiento, sin Registros verificables ni Correo; /admin/mail sigue por URL
+- W7.11.7 H13 Una tarjeta o un detalle que fallan lo dicen con «Reintentar», sin mostrar ceros; las demás tarjetas siguen
+- W7.11.8 Sin errores de JavaScript en el Inicio de Administración
+- W7.11.9 H14 En el teléfono el detalle entra en la pantalla, sin desplazamiento lateral, y se cierra
+- W7.12.1 §13 El Inicio de Dirección muestra sus diez tarjetas con «Detalles» (no «Ir»), sin tarjetas de Administración
+- W7.12.2 H12/H14 «Actividades por aprobar» se abre con el teclado, lista la propuesta con quién la propone, no decide nada; Escape devuelve el foco
+- W7.12.3 §13 «Ir a Aprobaciones» abre la bandeja filtrada por el tipo elegido en el modal
+- W7.12.4 D01 «Credenciales en revisión» cuenta las pendientes y lleva a la pestaña elegida, donde Dirección decide
+- W7.12.5 §13 Una participación abre Participaciones con su actividad ya elegida, y se conserva al recargar
+- W7.12.6 §13 «Cómo va la carrera»: una fila por pestaña de Analítica, sin fechas inventadas, y cada una abre su pestaña
+- W7.12.7 H13 Una tarjeta o un detalle de Dirección que fallan lo dicen con «Reintentar», sin ceros; las demás siguen
+- W7.12.8 Sin errores de JavaScript en el Inicio de Dirección
+- W7.12.9 H12 Administración no entra al Inicio de Dirección: reutilizar el componente no le da sus tarjetas
+- W7.12.10 H14 En el teléfono el detalle de Dirección entra en la pantalla, sin desplazamiento lateral, y se cierra
+
+### `scripts/e2e-v7.mjs` — 150 casos
+
+> Cierre V7.1 — verificación del contrato contra la API en marcha.
+
+- V7.1.1 F01 «Suspendidas»: solo la suspendida; ni activas ni pendientes
+- V7.1.2 F02 «Pendientes de activación»: solo la que no se activó; no se confunde con suspendida
+- V7.1.3 «Activas»: solo las dos activas
+- V7.1.4 «Inactivas»: solo la dada de baja
+- V7.1.5 «Todas» trae los cinco estados juntos (no es la opción por omisión de la web)
+- V7.1.6 0 / 1 / 11: página de 10, segunda página con 1, filtro vacío con total 0
+- V7.1.7 Orden asc/desc en el servidor, estable entre páginas
+- V7.1.8 La página informa cuántas cuentas del filtro tienen apellidos por separar
+- V7.1.9 Sin «limit» la respuesta sigue siendo la lista de siempre (clientes y suites anteriores)
+- V7.1.10 Un estado inexistente es 400; un docente no lista usuarios (403)
+- V7.1.11 F03 Áreas «Dadas de baja»: solo las retiradas, filtradas por la API
+- V7.1.12 Áreas «Vigentes»: sin las retiradas
+- V7.1.13 Sin filtro, Administración sigue recibiendo todas (selectores del formulario)
+- V7.1.14 Quien no administra nunca recibe lo dado de baja, aunque lo pida
+- V7.1.15 Un estado de catálogo inexistente es 400
+- V7.1.16 Tecnologías: vigentes y dadas de baja por separado
+- V7.1.17 Categorías: vigentes y dadas de baja por separado
+- V7.1.18 Recursos: «Retirados» solo trae los retirados
+- V7.1.19 Autonomía docente: «Revocadas» y «Vigentes» por separado
+- V7.1.20 Gestión: estado de la actividad «Borrador» filtrado en la API
+- V7.1.21 Gestión: «Inscripciones abiertas» no trae borradores
+- V7.1.22 Revisión aparte: «Sin enviar» y luego «En revisión», combinable con el estado (borrador + pendiente)
+- V7.1.23 «No requiere revisión»: lo que publica Administración sin pasar por Dirección
+- V7.1.24 «En revisión» le muestra a Administración la propuesta del docente, en solo lectura (V7-2)
+- V7.1.27 Sociedad científica: su borrador extracurricular con los mismos filtros; «académicas» no lo trae
+- V7.1.25 Valores de filtro inexistentes son 400
+- V7.1.26 Sin filtros, la gestión responde como siempre
+- V7.2.1 A03/A13 Dirección aprueba y, en la misma operación, queda publicada con inscripciones abiertas (auditado)
+- V7.2.2 A05 Una segunda aprobación es 409; el docente recibe un solo aviso, que dice que ya está publicada
+- V7.2.3 A04 Observar o rechazar deja la actividad en borrador, con su decisión
+- V7.2.4 A16 Si ya empezó, aprobar es 409 con el motivo; sigue pendiente y en borrador para corregir la fecha
+- V7.2.5 A16 Una propuesta vencida no se publica ni se revive
+- V7.2.6 A01 Administración ve la propuesta enviada a Dirección, marcada como solo lectura
+- V7.2.7 A01 El borrador que el docente no envió no existe para Administración
+- V7.2.8 A02 Administración no aprueba, ni cancela, ni edita una propuesta ajena (403); nada cambia
+- V7.2.9 A14/A15 Lo propio de Dirección se publica abierto; desde el inicio la API ya no admite inscripciones
+- V7.2.10 A06 El backend cierra al llegar el inicio y finaliza al llegar el fin (trabajador de ciclo de vida)
+- V7.2.11 A10 Finalizada con la lista abierta, el responsable todavía corrige presente o ausente
+- V7.2.12 A11 Cerrada la lista, la API bloquea la corrección ordinaria del responsable
+- V7.2.13 I01/I11 Afinidad (motor v6 o posterior): la de «Sin resultado» aporta 0; la de «Solo participación» aporta una vez
+- V7.2.14 I10 Tecnologías respaldadas: no incluyen las de una actividad «Sin resultado»
+- V7.2.15 I10 El resumen exportable no incluye «Sin resultado»; su asistencia se conserva
+- V7.3.1 C03 La oportunidad elegible trae nombre esperado, emisor, áreas, tecnologías y si tiene modelo
+- V7.3.2 C06 Una vinculada sin archivo no se crea: 400 con el error en el campo del archivo
+- V7.3.3 C04 El servidor deriva nombre, emisor, áreas y tecnologías de la oportunidad e ignora el cuerpo
+- V7.3.4 C18 Reintentar el envío no crea otra credencial (409)
+- V7.3.5 §5.3 Con modelo: va a comprobación con el hash del archivo y ya pedida a Dirección
+- V7.3.6 C08 Fase 1: coinciden los textos estables; el titular del modelo no cuenta y el del archivo es el estudiante
+- V7.3.7 C14 Aunque la comparación coincida, la revisión de Dirección sigue pendiente
+- V7.3.8 C09 Otra versión: se explican faltantes y variaciones, sin porcentaje, y se envía igual
+- V7.3.9 C16 Un enlace a una dirección interna no se consulta (bloqueado); la credencial se envía igual
+- V7.3.10 C07/C25 Sin modelo: fases 1 y 2 omitidas, sin leer el archivo, y directo a Dirección
+- V7.3.11 C01 Histórica: sin OCR ni QR («no aplica»), directo a revisión de Dirección
+- V7.3.12 C02 D08 vigente: el enlace solo basta para pedir revisión; sin archivo ni enlace queda declarada, sin solicitud
+- V7.3.13 §5.2 Un título común no bloquea certificados distintos; mismo nombre+emisor+fecha o el mismo archivo sí
+- V7.3.14 C19 Reemplazar el archivo invalida lo que estaba en curso: nuevo hash en cola y el intento anterior archivado
+- V7.3.15 C19 El resultado corresponde al archivo nuevo
+- V7.3.16 C06 A una vinculada no se le puede quitar el archivo
+- V7.3.17 §5.3 «Comprobar información» vuelve a comprobar y archiva el intento; en una histórica no aplica
+- V7.3.18 C26 Dirección adjunta el modelo tras finalizar: versión con hash, autor y motivo, sin cambiar datos materiales
+- V7.3.19 C26 Adjuntar el modelo no reprocesa ni cambia las credenciales ya enviadas
+- V7.3.20 C26 Los envíos nuevos usan el modelo vigente
+- V7.3.21 §5.5 Dirección puede volver a comprobar una pendiente con el modelo nuevo; el intento anterior se conserva
+- V7.3.22 C27 Ni el docente (por la edición general o la acción) ni Administración cambian el modelo; sigue el de antes
+- V7.3.23 C05 Un estudiante no aceptado no adjunta a esa oportunidad
+- V7.4.1 C11/C14 Una fuente oficial que coincide queda como hallazgo: sin CORROBORATED ni AUTO_VERIFIED, pendiente de Dirección
+- V7.4.2 §5.1 Pendiente: no suma afinidad, no respalda tecnologías ni se exporta
+- V7.4.3 C24 D01 Administración intenta aprobar por API: 403, sin cambios ni decisión auditada
+- V7.4.4 D01 Administración consulta la bandeja (solo lectura)
+- V7.4.5 C17 Enviar AUTO_VERIFIED o CORROBORATED en el cuerpo se rechaza y no cambia nada
+- V7.4.6 C20 Dirección aprueba con prueba externa: corroborada, con método y prueba; los hallazgos se conservan
+- V7.4.7 C20 Recién aprobada cuenta: suma afinidad y se exporta
+- V7.4.8 C28 Una aprobada no se vuelve a comprobar: la decisión queda intacta
+- V7.4.9 C21 Observada: el motivo se ve, el estudiante recibe el aviso y no suma
+- V7.4.10 C21 Corregida, vuelve a la revisión y la observación queda en el historial
+- V7.4.11 C21 Rechazada con motivo: señalada, no suma y sigue registrada
+- V7.4.12 C22 Aprobada solo con el documento: cuenta con respaldo parcial (pesos vigentes, D06), sin «verificada» ni corroboración fuerte
+- V7.4.13 C12 Fuente con otro titular: la discrepancia se ve y la decide Dirección, no la máquina
+- V7.4.14 §5.3 Fase 3 La bandeja muestra todas las presentadas con sus fases, las pendientes primero; filtra por estado
+- V7.4.15 C23 Una credencial antigua corroborada por la máquina conserva su estado: no se revoca en silencio
+- V7.5.1 I03 General sin archivo: queda pendiente y lo dice; no se fabrica ningún documento
+- V7.5.2 I02/I09 General con archivo real, terminada y lista cerrada: se entrega solo a los confirmados, nunca al ausente
+- V7.5.3 I05/I09 Volver a entregar el general no duplica certificados ni avisos
+- V7.5.4 D05 Con el archivo listo, se entrega sola cuando se cumplen el fin y el cierre de la lista, sin otro clic
+- V7.5.5 DOC-03 Un certificado no se entrega antes de que la actividad termine
+- V7.5.6 I04 Individual: cada estudiante recibe su archivo; no se entrega el mismo a todos ni el de otro
+- V7.5.7 I05 Repetir no duplica; reemplazar sin motivo es 409; con motivo queda la versión 2 y la anterior en el historial
+- V7.5.8 I06/I07 El estudiante abre su certificado (PDF, con su sesión); otro estudiante y sin sesión no
+- V7.5.9 DOC-06 Administración no entrega certificados
+- V7.6.1 V03 Ni el estudiante ni Dirección emiten: 410 neutro y no se crea ningún registro
+- V7.6.2 V02 La verificación pública responde neutro, también con un código real: sin datos ni vigencia
+- V7.6.3 V05 El histórico (registros y claves) se conserva intacto
+- V7.6.4 V04 El enlace y QR del perfil siguen funcionando sin el módulo retirado
+- V7.7.1 P07 Detectada antes de declararla: al elegirla queda respaldada por el repositorio, sin escanear de nuevo
+- V7.7.2 P08 La señal con un alias exacto del catálogo respalda su tecnología; las demás siguen declaradas
+- V7.7.3 P09 Con otro repositorio, la señal del anterior no respalda: la tecnología vuelve a «declarada»
+- V7.7.4 P01 Si un área no tiene tecnología, la lista lo dice con el nombre del área (no todo en verde)
+- V7.7.5 P12 Un borrador ajeno no se abre ni aparece en los proyectos de la carrera
+- V7.8.1 M06 Motor real: 10, 17, 22 y 25 con 1 a 4 asistencias (rendimiento decreciente); la quinta ya no sube (tope de actividades)
+- V7.8.2 M07 Corregir una asistencia vuelve a calcular con las mismas reglas (17 → 10) y queda auditado
+- V7.8.3 M04 Guardar como favorita diez veces no cambia la afinidad ni el orden de las recomendaciones
+- V7.8.4 M01 «Mucho» se recomienda antes que «Bastante» y este antes que «Un poco»; las razones no muestran prioridades
+- V7.8.5 M02/M03 Solo con una tecnología de interés, o solo de mejora, se recomienda y la razón la nombra
+- V7.8.6 M01 Valores ejecutados: Mucho 40, Un poco 24; al cambiar «Un poco» por «Mucho» el mismo taller pasa de 24 a 40
+- V7.8.7 Sin intereses, mejoras ni tecnologías declaradas no se recomienda ninguna actividad
+- V7.8.8 M08 La tecnología de una actividad con resultado aparece con su procedencia; la de una actividad «Sin resultado» no
+- V7.8.9 M09 Una actividad del área sin tecnología no crea ninguna tecnología en el perfil
+- V7.9.1 B01 El publicador se busca por nombre y apellidos sin importar tildes, mayúsculas, coma ni orden
+- V7.9.2 B01 Solo se sugiere a quien publicó recursos visibles (no a quien solo tiene uno pendiente), con nombre y sin correo
+- V7.9.3 B01 Con menos de 2 letras o sin coincidencias no se lista a nadie: no enumera usuarios
+- V7.9.4 B01 El filtro se aplica en el servidor antes de paginar: 8 del publicador en 5 + 3, sin repetir ni mezclar
+- V7.9.5 B01 La tarjeta dice «Publicado por» con el nombre real, sin correo
+- V7.9.6 B01 Se combina con área y búsqueda; sin publicador quedan los 10 visibles; un publicador sin recursos da 0
+- V7.9.7 B01 Combinado con «Mis favoritos»; filtrar no cambia intereses, favoritos ni afinidad
+- V7.9.8 B02 Se sugiere solo al responsable de proyectos que quien busca puede ver: ni la integrante, ni quien solo tiene uno visible a docentes
+- V7.9.9 B02 Filtra en el servidor antes de paginar: 7 activos visibles del responsable en 6 + 1; el privado no aparece
+- V7.9.10 B02 Por la integrante no sale el proyecto ajeno; se combina con búsqueda y área
+- V7.10.1 T01 «Ana Quispe», «Quíspe, Ana» y «QUISPE ana» encuentran los mismos perfiles: sin tildes, sin coma, en cualquier orden
+- V7.10.2 T02 Los homónimos siguen siendo dos personas distintas; no aparecen quien no aceptó ser encontrada ni una misma, ni correos
+- V7.10.3 Se conserva el mínimo de 3 caracteres; comas, guiones y signos sueltos no cuentan
+- V7.10.4 T03 El buscador ya no resuelve identificadores: el identificador viaja solo en el enlace o el QR
+- V7.10.5 T06 Solicitud única: repetirla o la contraria da 409, a una misma 400; el homónimo no queda afectado
+- V7.10.8 T07/T08 El correo y WhatsApp compartidos abren el cliente externo (mailto:, wa.me); quien no compartió canales no expone correo ni teléfono
+- V7.10.6 T09 Las 11 necesidades abiertas llegan a quien puede verlas (la web pagina de a 10)
+- V7.10.7 T10 Fuera de su semestre no se ve (404); con el cupo lleno la necesidad se cierra y no admite más postulaciones
+- V7.11.1 H01 Con 1 se ve esa fila; con 11, las 10 más recientes y el total real; un conjunto vacío llega vacío
+- V7.11.2 H02 «Cuentas sin activar» lista solo pendientes, con correo institucional y sin tokens ni códigos
+- V7.11.3 H03 Cada fila de «Cuentas por rol» abre su rol con la métrica elegida (total o sin activar)
+- V7.11.4 H04 Padrón: últimas importaciones aplicadas con su resumen; sin descarga inventada del original
+- V7.11.5 H06 Certificado general entregado a 8: 8 destinatarios y 1 archivo, sin confundir las métricas
+- V7.11.6 H07 Cobertura por oportunidad: registrada y no aprobada; la histórica va aparte; nada se rotula verificado antes de Dirección
+- V7.11.7 H08 Propuestas de recursos y puntos, y pedidos de tecnologías: la vista de trabajo muestra solo lo pendiente
+- V7.11.8 H09 Extras de temporada: el vigente con sus fechas reales; el que empieza después no aparece; sin temporada, vacío
+- V7.11.9 H10 Proyectos de la carrera: el activo compartido sí; el privado y el borrador no; sin evidencias
+- V7.11.10 H11 El Inicio ya no trae el correo; /mail sigue disponible solo para Administración
+- V7.11.11 §3.1 Quince resúmenes con total real; un conjunto inventado da 404 y otro rol no entra (403)
+- V7.11.12 A11 «Credenciales en revisión»: solo pendientes de decisión, el mismo total que la bandeja de Dirección
+- V7.11.13 §3.1 El Inicio es de solo lectura: no hay ruta para aprobar, reenviar ni borrar
+- V7.12.1 H12 El Inicio de Dirección trae sus diez tarjetas del §13 con total real y ninguna de Administración
+- V7.12.2 H12 Sin elevación: Administración, docente y estudiante no entran; Dirección no abre el Inicio ni las tarjetas de Administración; es solo lectura
+- V7.12.3 §13 «Actividades por aprobar»: el mismo total que la bandeja, por tipo, con quién la propone y su fecha
+- V7.12.4 D01 «Credenciales en revisión» cuenta todas las pendientes de decisión, igual que la bandeja (no solo las excepcionales)
+- V7.12.5 §13 «Actividades»: los mismos totales que la gestión de Dirección por vista; ni el borrador de Administración ni la propuesta en revisión
+- V7.12.6 §13 «Participaciones»: el último hecho confirmado, y la asistencia abierta (1 sin marcar) que pasa a cerrada
+- V7.12.7 §13 «Proyectos»: lo que Dirección ve en la galería; uno visible solo a docentes no aparece
+- V7.12.8 §13 «Autonomía docente»: el docente con su módulo vigente y, al revocarse, en revocadas
+- V7.12.9 §13 «Recursos» y «Puntos»: las propuestas pendientes con el mismo total que las bandejas de Dirección
+- V7.12.10 §13 «Estudiantes»: totales del alcance por semestre y últimas altas, sin correos ni códigos
+- V7.12.11 §13 «Analítica»: una fila por pestaña con cifras que existen en la base; nada estimado ni archivos
+- V7.12.12 H01 Un conjunto de Dirección sin elementos llega vacío y con su total real
+
+### `scripts/e2e-web-gestion.mjs` — 47 casos
+
+> Web de gestión — pantallas que las demás suites no recorrían, con un navegador real.
+
+- WG.1.1 La portada pública carga con su título principal
+- WG.1.2 Cada enlace del menú lleva a su sección
+- WG.1.3 Las pestañas de roles cambian el contenido (Estudiante, Docente, Dirección, Sociedad)
+- WG.1.4 Las preguntas frecuentes se despliegan y se pliegan
+- WG.1.5 Los contadores llegan a su valor al aparecer en pantalla
+- WG.1.6 «Conocer la plataforma» y la flecha bajan a las secciones
+- WG.1.7 «Activar mi cuenta» e «Iniciar sesión» llevan a sus pantallas
+- WG.1.8 Sin errores de JavaScript en la portada
+- WG.1.9 Con movimiento reducido la portada funciona sin animaciones
+- WG.1.10 En el teléfono, el menú se despliega y sus botones funcionan
+- WG.1.11 Con sesión, «Ir a mi panel» lleva al inicio del rol
+- WG.2.1 Correo vacío, con espacios, con dos «@», incompleto o no institucional: cada uno con su mensaje
+- WG.2.2 El ojo muestra y vuelve a ocultar la contraseña
+- WG.2.3 Los enlaces de recuperar contraseña y volver al inicio funcionan
+- WG.3.1 Los pedidos nuevos aparecen «Por decidir» con quién los pidió y dónde se detectaron
+- WG.3.2 Cada decisión se habilita solo con lo que necesita (área, confirmación o motivo)
+- WG.3.3 La pantalla registra la tecnología nueva, el alias confirmado y el rechazo con su motivo
+- WG.3.4 Los filtros muestran las agregadas (con su tipo) y las rechazadas (con su motivo)
+- WG.4.1 Sin docente ni motivo, el formulario lo dice en cada campo
+- WG.4.2 Dirección concede autonomía en recursos y en puntos desde la pantalla
+- WG.4.3 El docente con autonomía aparece como «ya la tiene» en ese módulo
+- WG.4.4 El historial muestra lo que el docente publicó y otorgó con su autonomía, filtrado por docente
+- WG.4.5 Revocar pide motivo, avisa y la revocación queda a la vista
+- WG.5.1 Dirección aprueba, observa y rechaza propuestas; observar y rechazar exigen comentario
+- WG.5.2 Incorporar exige área y semestres; el recurso queda para el 8.º semestre con su tipo
+- WG.5.3 La búsqueda filtra; editar guarda el cambio (toda la carrera); retirar pide confirmación y se puede reponer
+- WG.5.4 Sin errores de JavaScript en el catálogo de Dirección
+- WG.5.5 El docente ve la observación, corrige su propuesta (vuelve a revisión) y envía otra
+- WG.5.6 Con autonomía, el docente publica directo en la Biblioteca
+- WG.6.1 El formulario pide proyecto, criterio, recurso, estudiante y motivo; el docente propone por proyecto y por recurso
+- WG.6.2 El docente filtra por periodo, busca al estudiante y abre su historial
+- WG.6.3 Dirección rechaza con motivo y aprueba; los filtros muestran cada decisión y los puntos entran al historial
+- WG.7.1 Los filtros (estado, semestre, tecnología y texto) encuentran el proyecto y «Limpiar» los quita
+- WG.7.2 Confirmar una tecnología declarada exige una retroalimentación específica
+- WG.7.3 La retroalimentación exige 10 caracteres, se publica con confirmación y se puede editar
+- WG.7.4 El enlace directo a un proyecto lo abre (llegada desde la afinidad)
+- WG.8.1 El estudiante recorre su progreso, elige plantilla, previsualiza y descarga su resumen en PDF
+- WG.8.2 Evidencias y credenciales se buscan y se eliminan solo tras confirmar
+- WG.8.3 El perfil rechaza una foto que no es imagen, guarda la foto, la biografía y la disponibilidad
+- WG.8.4 Colaboración: copia y cambia el enlace público, guarda canales (rechaza un enlace sin https) y pide contacto
+- WG.8.5 Quien recibe la solicitud la ve en Colaboración
+- WG.9.1 Las imágenes rechazan otros formatos; se agregan, se ordenan, una pasa a portada y se quitan
+- WG.9.2 El estudiante confirma su aporte con roles y acepta mostrarse en la galería
+- WG.9.3 Sin errores de JavaScript en los proyectos del estudiante
+- WG.9.4 La galería filtra, avisa cuando no hay resultados y muestra el detalle con su carrusel de imágenes
+- WG.10.1 El docente filtra por tipo, categoría y responsable, guarda una favorita, la ve sola, abre su detalle y la quita
+- WG.11.1 Dirección ve la asistencia confirmada de una actividad, busca estudiantes y vuelve a la lista
+
+### `scripts/e2e-web.mjs` — 105 casos
+
+> Pruebas de navegador de la web (V2 §66, §77, BATCH 16) con Playwright.
+
+- WEB.1 El tutorial aparece la primera vez
+- WEB.2 §66.2 El diálogo vive en <body> (portal): ningún ancestro animado lo mueve
+- WEB.3 §66.2 El foco entra al diálogo
+- WEB.4 §66.2 Tabular no saca el foco del diálogo
+- WEB.5 §66.2 Escape lo cierra y no deja fondos huérfanos
+- WEB.6 §65 Visto una vez, no vuelve solo
+- WEB.7 §65 El centro de ayuda abre desde el menú
+- WEB.8 §65 Con preguntas frecuentes del actor
+- WEB.9 §65 El tutorial se reabre desde Ayuda
+- WEB.10 V3 §51 El docente tiene un solo Inicio / Panel académico, Mis actividades y Ayuda
+- WEB.11 §62 §57 Sin «Reportes del curso» ni mensajes
+- WEB.12 V3 §51 El panel tiene Resumen, Por semestre, Estudiantes, Proyectos visibles, Actividades y Necesidades/equipos
+- WEB.12b V3 §51 La ruta antigua de necesidades abre su pestaña (drill-down sin enlaces rotos)
+- WEB.12c V3.2 §56 El menú del docente vuelve a tener Actividades de la carrera, estudiantes, proyectos, necesidades y reporte
+- WEB.12d V3.2 §25 «Actividades de la carrera» abre su pestaña y queda marcada sola en el menú
+- WEB.13 Sin errores de JavaScript en la sesión
+- WEB.14 §66.3 Con «reducir movimiento» el diálogo aparece sin desplazarse
+- WEB.14b §65 El estudiante también recibe su tutorial
+- WEB.15 §77 El estudiante tiene Mi perfil, Equipos, Resumen de trayectoria y Ayuda
+- WEB.15b V3 §11.1 Intereses y privacidad viven dentro de Mi perfil: sin entradas duplicadas en el menú
+- WEB.15c V3 §11.1 Mi perfil: Sobre mí, Intereses y objetivos, Disponibilidad y Visibilidad
+- WEB.15d V3 §11.1 /student/privacy abre la pestaña Visibilidad con la configuración
+- WEB.16 §77 Solo «Equipos» queda marcado en el menú
+- WEB.17 §77 Y abre directo la pestaña de equipos, con sus vistas
+- WEB.18 §61 Resumen de trayectoria abre el generador con plantillas
+- WEB.18b V3 §43 El currículo se elige en dos niveles, con casillas etiquetadas
+- WEB.18c V3 §42 «Mi progreso» abre en Mi trayectoria, con los niveles explicados
+- WEB.19 §57 Ninguna pestaña de mensajes
+- WEB.19b Volver a una vista ya vista la pinta al instante: sin fundido ni esqueleto
+- WEB.19c Cinco recargas seguidas: la sesión sigue abierta
+- WEB.19d F5 en medio de la renovación (el servidor rotó, el navegador no recibió la cookie): la sesión sigue abierta
+- WEB.19e Ninguna renovación fue rechazada en todo el recorrido
+- WEB.20 §66 Las … pantallas del estudiante caben en 375 px
+- WEB.21 §66 Las pantallas del docente también caben en un teléfono
+- WEB.22 V3 B21 Las pantallas de … caben en 375 px y no fallan
+- WEB.22b V3.2 §58 Sociedad ya no tiene una vista «Crear actividad» aparte de Mis actividades
+- WEB.22c V3.2 §58 Crear sigue disponible como botón dentro de Mis actividades
+- WEB.22d V3.2 §60 «Correo (configuración técnica)» no está en el menú del producto
+- WEB.22e V6 §12.1 Administración llega a la pantalla técnica del correo solo escribiendo la ruta
+- WEB.22f V3.2 §59 La auditoría muestra Actor, Módulo, Acción, Fecha y Resultado
+- WEB.22g V3.2 §59 De a 10 por página
+- WEB.22h V3.2 §59 La fila dice qué pasó en palabras, no con el código técnico
+- WEB.22i V3.2 §59 El filtro por módulo funciona
+- WEB.22j Sin errores de JavaScript en la sesión de Administración
+- WEB.22k V3.2 §35 La imagen de un recurso se carga con la sesión (antes el navegador recibía 401)
+- WEB.41.1 B01 A41-001 «Olvidé mi contraseña» desde una cuenta activa abre /recuperar limpio
+- WEB.41.2 A41-002 Áreas y habilidades no muestra nombres internos de versión ni secciones
+- WEB.41.3 B02 A41-003 Categorías: 10 por página, total y columnas ordenables
+- WEB.41.4 B02 Ordenar por nombre invierte el orden
+- WEB.41.5 B02 La página 2 empieza en el registro 11
+- WEB.41.6 B02 Al filtrar vuelve a la página 1
+- WEB.41.7 A41-003 Recursos: 10 por página, total y columnas ordenables
+- WEB.41.8 A41-003 Actividades: las columnas de la gestión se pueden ordenar
+- WEB.41.9 B04 A41-004 «123123» como aula muestra el error debajo del campo
+- WEB.41.9 B04 A41-004 «123123» como aula muestra el error debajo del campo
+- WEB.41.10 Sin errores de JavaScript en V4.1-1
+- WEB.42.1 B05 A41-005 Al editar, las habilidades guardadas aparecen marcadas en su área
+- WEB.42.2 B08 A41-006 El formulario muestra las 3 imágenes y la portada
+- WEB.42.3 B09 La tarjeta muestra la imagen en su propia región y el texto fuera de ella
+- WEB.42.4 B08 A41-006 El detalle tiene carrusel con botones y teclado, y carga la imagen con la sesión
+- WEB.42.5 Sin errores de JavaScript en V4.1-2
+- WEB.43.1 A41-012 El estudiante ve Académicas internas, Extracurriculares internas y Oportunidades externas
+- WEB.43.2 A41-012 Cada pestaña filtra por origen y carácter (internas ≠ externas)
+- WEB.43.3 A41-010 La gestión ofrece «Duplicar» en cada actividad
+- WEB.43.4 A41-013 Una actividad interna ya no ofrece «Credencial externa esperada»
+- WEB.44.1 B17 B19 A41-011 V7.1 §6.1 Terminada la actividad, el docente aún corrige con la lista abierta, cierra el acta y ya no puede marcar ausente
+- WEB.44.2 B18 A41-011 Dirección corrige la participación consolidada con un motivo
+- WEB.44.3 Sin errores de JavaScript en V4.1-4
+- WEB.45.1 A41-014 El docente tiene «Proponer recursos» y solo ofrece sus semestres
+- WEB.45.2 B20 Título y quién publica sin palabras muestran el error debajo de cada campo
+- WEB.45.3 §9.4 Dirección ve la propuesta en su bandeja y, al aprobarla, llega a la Biblioteca
+- WEB.45.4 B23 A41-014 La Biblioteca tiene «Para ti» (Todos / Para ti / Mis favoritos)
+- WEB.45.5 Sin errores de JavaScript en V4.1-5
+- WEB.46.1 A41-017 El docente ya no tiene «Retos y recompensas»: la ruta antigua lleva a «Puntos de estudiantes»
+- WEB.46.2 §9.3 El docente propone puntos por un proyecto (no los otorga)
+- WEB.46.3 §9.4 Aprobaciones de Dirección tiene «Pendientes — Gamificación», y Dirección configura los criterios
+- WEB.46.4 A41-017 El estudiante ya no tiene la pestaña «Recompensas»
+- WEB.46.5 Sin errores de JavaScript en V4.1-7
+- WEB.47.1 A41-018 V7.1 D01 Administración consulta la revisión de credenciales en solo lectura
+- WEB.47.2 V7.1 D01 Administración no tiene «Revisar» (la regla de prueba externa B32 se cubre en e2e-v4-1 batch8)
+- WEB.47.3 Sin errores de JavaScript en V4.1-8
+- WEB.48.1 B33 §10.3 El dueño edita título y repositorio desde la tarjeta y se guardan
+- WEB.48.2 Sin errores de JavaScript en V4.1-9
+- WEB.59.1 V5 §11.1 «Analizar repositorio» sugiere MongoDB (requirements.txt) y al incluirla queda elegida con su área
+- WEB.59.2 Sin errores de JavaScript en el alta guiada
+- WEB.60.1 V5 §13.4 «Proyectos de la carrera» está en el menú y abre su página
+- WEB.60.2 V5 §13.4 El dueño ve «Imágenes del proyecto» y la visibilidad se nombra sin «Además»
+- WEB.60.3 Sin errores de JavaScript en V5-13
+- WEB.61.1 V5 B01 Ir y volver entre Académica y Externa pide confirmar, y cada formulario tiene solo sus campos, sin restos
+- WEB.61.2 Sin errores de JavaScript en B01
+- WEB.62.1 V5 F10 Al quitar la última tecnología el área avisa y se queda; quitar el área pide confirmación y cancelar no borra nada
+- WEB.62.2 Sin errores de JavaScript en F10
+- WEB.49.1 B34 §11.2 Las señales aparecen como sugerencias con su procedencia y se aceptan a mano
+- WEB.49.2 Sin errores de JavaScript en V4.1-10
+- WEB.50.1 A41-022 23.8 El equipo se elige con búsqueda, sus miembros aparecen como candidatos y quitar a uno pide motivo
+- WEB.50.2 Sin errores de JavaScript en V4.1-11
+- WEB.51.1 A41-025 §15 Evidencias en tres pestañas sobre los mismos datos
+- WEB.51.2 A41-026 V6 §8.1 El QR vive solo en Mi perfil → Visibilidad (el enlace antiguo lleva allí); Contactos y Equipos agrupados
+- WEB.51.3 A41-024 §14 La visibilidad explica que es del registro en Afinia, no de GitHub, y que un borrador no se publica
+- WEB.51.4 Sin errores de JavaScript en V4.1-12
+- WEB.52.1 A41-029 §17.4 Ningún ítem viene marcado: el estudiante elige qué entra al currículo
+- WEB.52.2 Sin errores de JavaScript en V4.1-13
+- WEB.23 V3 §67 El error aparece debajo del campo, con su nombre, y el foco va a él
+- WEB.24 V3 §67 Al corregirlo, el error se va solo
+- WEB.25 V3 B21 Cada etiqueta del formulario está asociada a su campo
+
